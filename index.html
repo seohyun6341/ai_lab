@@ -198,7 +198,7 @@ const REG={
  {id:'ani',ll:[37.871,127.687],re:/애니/,name:'애니메이션박물관',tags:['실내','체험','문화'],stay:70,indoor:1,remote:{no:'82',ride:25,out:sch('09:00',75,8),ret:sch('09:50',75,8)},near:near('박물관 푸드코트','로비 카페','박물관 화장실','관람객 휴게실')},
  {id:'cable',ll:[37.8693,127.7083],re:/케이블카|삼악산/,name:'삼악산 호수케이블카',tags:['전망','호수뷰','사진','체험'],stay:60,remote:{no:'7',ride:20,out:sch('09:15',45,12),ret:sch('09:45',45,12)},near:near('승강장 분식','정상 카페','승강장 화장실','탑승동 대합실')},
  {id:'noodle',ll:[37.903,127.759],re:/막국수/,name:'막국수체험박물관',tags:['막국수','체험','실내'],stay:50,meal:1,indoor:1,remote:{no:'13',ride:30,out:sch('09:30',100,6),ret:sch('10:15',100,6)},near:near('박물관 막국수 식당','앞마당 카페','박물관 화장실','체험관 로비')},
- {id:'lego',ll:[37.8780,127.7030],re:/레고/,name:'레고랜드 코리아',tags:['테마파크','체험'],stay:240,remote:{no:'6',ride:20,out:sch('09:00',30,19),ret:sch('10:30',30,18)},near:near('정문 푸드코트','파크 안 카페','정문 화장실','정문 광장 쉼터')},
+ {id:'lego',ll:[37.8841,127.6999],re:/레고/,name:'레고랜드 코리아',tags:['테마파크','체험'],stay:240,remote:{no:'6',ride:20,out:sch('09:00',30,19),ret:sch('10:30',30,18)},near:near('정문 푸드코트','파크 안 카페','정문 화장실','정문 광장 쉼터')},
  {id:'dak',ll:[37.881,127.728],re:/명동|닭갈비/,name:'명동 닭갈비골목',tags:['닭갈비'],stay:60,meal:1,indoor:1,walk:15,near:near('골목 안 닭갈비집','명동 카페','지하상가 화장실','지하상가 쉼터')},
  {id:'market',ll:[37.882,127.7265],re:/중앙시장|낭만시장/,name:'춘천 중앙시장',tags:['시장 먹거리','실내'],stay:40,meal:1,indoor:1,walk:15,near:near('시장 국밥집','시장 커피집','시장 화장실','상인회 쉼터')},
  {id:'yuk',ll:[37.88,127.7295],re:/육림/,name:'육림고개',tags:['카페','사진'],stay:40,walk:15,near:near('고개 아래 분식','골목 카페','공영 화장실','작은 책방')},
@@ -528,18 +528,33 @@ const LIVE={stops:{},arr:{},busy:{}};
 const tItems=j=>{const it=j&&j.response&&j.response.body&&j.response.body.items;if(!it)return[];const x=it.item;return!x?[]:Array.isArray(x)?x:[x]};
 const tagoURL=(svc,op,q)=>API_BASE?`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`:`https://apis.data.go.kr/1613000/${svc}/${op}?serviceKey=${encodeURIComponent(TAGO_KEY)}&_type=json&${new URLSearchParams(q)}`;
 const tago=(svc,op,q)=>fetch(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
-function liveFor(ll){if(!API_BASE&&!TAGO_KEY)return null;const k=ll.map(x=>x.toFixed(4)).join(',');const a=LIVE.arr[k];
- if(!LIVE.busy[k]&&(!a||Date.now()-a.at>30000)){LIVE.busy[k]=1;
-  const st=LIVE.stops[k]?Promise.resolve(LIVE.stops[k]):tago('BusSttnInfoInqireService','getCrdntPrxmtSttnList',{gpsLati:ll[0],gpsLong:ll[1],numOfRows:10}).then(j=>{const ss=tItems(j).map(x=>({...x,d:distM(ll,[+x.gpslati,+x.gpslong])})).sort((a,b)=>a.d-b.d);LIVE.stops[k]=ss[0]||null;return LIVE.stops[k]});
-  st.then(stop=>{if(!stop)throw new Error('주변 정류소 없음');return tago('ArvlInfoInqireService','getSttnAcctoArvlPrearngeInfoList',{cityCode:stop.citycode,nodeId:stop.nodeid,numOfRows:20}).then(j=>({stop,list:tItems(j).sort((a,b)=>+a.arrtime-+b.arrtime)}))})
+/* 실시간 도착: 목표 지점 근처 정류장(좌표 검색 + 이름 검색)을 모아, 가까운 정류장 몇 곳의 도착 예정 버스를 합쳐 보여 줘요 */
+const TAGO_CITY={cc:32010};
+const stopKey=n=>(n||'').replace(/\s*(정류장|환승센터|·.*| 코리아| 커피거리| 수산시장)$/g,'').split(/\s/)[0];
+function liveFor(ll,name){if(!API_BASE&&!TAGO_KEY)return null;const k=ll.map(x=>x.toFixed(4)).join(',');
+ if(!TAGO_CITY[REGION.id]){LIVE.arr[k]={at:Date.now(),na:1};return k}
+ const a=LIVE.arr[k];
+ if(!LIVE.busy[k]&&(!a||Date.now()-a.at>30000)){LIVE.busy[k]=1;const city=TAGO_CITY[REGION.id],kw=stopKey(name);
+  const near=tago('BusSttnInfoInqireService','getCrdntPrxmtSttnList',{gpsLati:ll[0],gpsLong:ll[1],numOfRows:10}).then(tItems).catch(()=>[]);
+  const byName=kw&&kw.length>=2?tago('BusSttnInfoInqireService','getSttnNoList',{cityCode:city,nodeNm:kw,numOfRows:20}).then(tItems).catch(()=>[]):Promise.resolve([]);
+  const stops=LIVE.stops[k]?Promise.resolve(LIVE.stops[k]):Promise.all([near,byName]).then(([x,y])=>{const seen=new Set(),all=[];
+    for(const s of x.concat(y)){if(seen.has(s.nodeid))continue;seen.add(s.nodeid);all.push({...s,d:distM(ll,[+s.gpslati,+s.gpslong])})}
+    const ss=all.filter(s=>s.d<1200).sort((p,q)=>p.d-q.d).slice(0,5);LIVE.stops[k]=ss;return ss});
+  stops.then(ss=>{if(!ss.length)return{stops:[],list:[]};
+    return Promise.all(ss.map(st=>tago('ArvlInfoInqireService','getSttnAcctoArvlPrearngeInfoList',{cityCode:st.citycode||city,nodeId:st.nodeid,numOfRows:20}).then(j=>tItems(j).map(x=>({...x,stop:st}))).catch(e=>({err:String(e.message||e)}))))
+     .then(rs=>{const errs=rs.filter(r=>r.err);if(errs.length===rs.length)throw new Error(errs[0].err);
+      const seen=new Set(),list=[];rs.filter(r=>!r.err).flat().sort((p,q)=>+p.arrtime-+q.arrtime).forEach(x=>{const key=x.routeno+'|'+x.stop.nodenm;if(seen.has(key))return;seen.add(key);list.push(x)});return{stops:ss,list}})})
    .then(r=>{LIVE.arr[k]={at:Date.now(),...r}}).catch(e=>{LIVE.arr[k]={at:Date.now(),err:String(e.message||e)}}).finally(()=>{LIVE.busy[k]=0;const b=document.getElementById('livebox');if(b&&b.dataset.k===k)b.innerHTML=liveInner(k)})}
  return k}
 function liveInner(k){const a=LIVE.arr[k];if(!a)return'<p class="lvwait">실시간 도착 정보를 불러오는 중…</p>';
- if(a.err){const why=/NOT_REGISTERED|PERMISSION|^(20|30)$/.test(a.err)?'공공데이터포털에서 버스정류소정보·버스도착정보 활용신청이 아직 승인되지 않았어요':/TAGO_KEY/.test(a.err)?'중계 서버에 인증키(TAGO_KEY)가 아직 없어요':/Failed to fetch|NetworkError|Load failed/.test(a.err)?'중계 서버에 연결하지 못했어요':a.err;return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(why)}). 예시 시간표로 안내하고 있어요.${API_BASE?'':' <button class="mini" data-act="keyReset">인증키 다시 넣기</button>'}</p>`}
- const sec=Math.round((Date.now()-a.at)/1000);
- return`<p class="lvh"><span class="lvdot"></span>실시간 · ${esc(a.stop.nodenm)}${a.stop.d>150?` (${fmtD(a.stop.d)} 떨어진 가장 가까운 정류소)`:''}</p>${a.list.length?`<ul class="lvl">${a.list.slice(0,4).map(x=>`<li><span class="rno">${esc(x.routeno)}번</span><b>${Math.max(0,Math.round((+x.arrtime-sec)/60))}분 뒤</b><span>${x.arrprevstationcnt!=null?`${esc(x.arrprevstationcnt)}정거장 전`:''}</span></li>`).join('')}</ul>`:'<p class="lvwait">지금 이 정류소로 오는 버스 정보가 없어요.</p>'}`}
+ if(a.na)return`<p class="lvwait">${esc(REGION.name)} 시내버스는 아직 국토교통부 실시간 정보에 없어서 예시 시간표로 안내해요.</p>`;
+ if(a.err){const keyErr=/NOT_REGISTERED|SERVICE_KEY|^(20|30)$/.test(a.err);const why=keyErr?'인증키가 맞지 않거나 아직 연동 중이에요':/TAGO_KEY/.test(a.err)?'중계 서버에 인증키(TAGO_KEY)가 없어요':/Failed to fetch|NetworkError|Load failed/.test(a.err)?'인터넷 연결을 확인해 주세요':'잠시 후 다시 시도해 주세요';
+  return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(why)}). 예시 시간표로 안내하고 있어요.${keyErr&&!API_BASE?' <button class="mini" data-act="keyReset">인증키 다시 넣기</button>':''}</p>`}
+ if(!a.stops.length)return'<p class="lvwait">이 근처 1km 안에 등록된 버스 정류장이 없어요. 예시 시간표로 안내해요.</p>';
+ const sec=Math.round((Date.now()-a.at)/1000),names=[...new Set(a.list.map(x=>x.stop.nodenm))];
+ return`<p class="lvh"><span class="lvdot"></span>실시간 · ${esc(a.stops[0].nodenm)}${a.stops[0].d>150?` (${fmtD(a.stops[0].d)})`:''} 근처 정류장</p>${a.list.length?`<ul class="lvl">${a.list.slice(0,5).map(x=>{const m=Math.max(0,Math.round((+x.arrtime-sec)/60));return`<li><span class="rno">${esc(x.routeno)}번</span><b>${m<1?'곧 도착':m+'분 뒤'}</b><span>${names.length>1?esc(x.stop.nodenm)+' · ':''}${x.arrprevstationcnt!=null?`${esc(x.arrprevstationcnt)}정거장 전`:''}</span></li>`}).join('')}</ul>`:'<p class="lvwait">지금 근처 정류장으로 오는 버스가 없어요.</p>'}`}
 const keyForm=()=>`<form class="live keyf" id="keyForm"><p class="lvh">실시간 버스 정보 켜기</p><p class="lvwait">공공데이터포털 마이페이지의 일반 인증키를 붙여 넣으면 이 기기에서만 저장돼요.</p><div class="textin"><input id="keyIn" type="password" autocomplete="off" placeholder="일반 인증키" aria-label="공공데이터포털 일반 인증키"><button>저장</button></div></form>`;
-function liveHTML(ll){const k=liveFor(ll);if(!k)return API_BASE?'':keyForm();return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
+function liveHTML(ll,name){const k=liveFor(ll,name);if(!k)return API_BASE?'':keyForm();return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
 function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
  const onBus=st.find(s=>s.k==='bus'&&s.dep<=now&&now<s.arr);
  if(onBus)return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${esc(onBus.toStop||onBus.to)}에서 내리세요</b><p>${onBus.no}번 버스 안 · ${hm(onBus.arr)} 도착 예정 (약 ${onBus.arr-now}분)</p></div>${guideMap((locNow()||{}).ll,llOfName(onBus.to),onBus.toStop||onBus.to)}</div>`;
@@ -550,7 +565,7 @@ function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
   how=d<60?(isBus?`<p class="gnow">정류장에 도착했어요 · ${nm.no}번 버스 ${hm(nm.dep)} 승차</p>`:`<p class="gnow">도착했어요</p>`)
    :`<div class="gdir"><span class="garr" style="transform:rotate(${Math.round(b)}deg)" aria-hidden="true">↑</span><div><b>${dirName(b)}쪽으로 ${fmtD(d)}</b><p>걸어서 약 ${wm}분${isBus?` · ${hm(nm.dep-wm-3)}까지 출발하세요`:''}</p></div></div>`}
  else how=`<p class="gnote">위치를 켜면 여기서 정류장까지 방향과 거리를 바로 알려 드려요. <button class="mini" data-act="locAllow">위치 켜기</button></p>`;
- return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${nm.no}번 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${isBus?liveHTML(tg):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p></div>`}
+ return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${nm.no}번 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${isBus?liveHTML(tg,label):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p></div>`}
 function locAllow(){S.loc={mode:'asking',pendingQuick:S.loc.pendingQuick};updLoc();
  const fail=()=>{if(S.loc.mode==='real')return;const q=S.loc.pendingQuick;S.loc={mode:'demo',far:false};if(q){S.locMsg='위치를 받을 수 없어요. 아래에서 출발지를 검색해 주세요. (이 미리보기 화면은 브라우저가 위치 권한을 막아 두었어요. 실제 앱에서는 휴대폰 GPS로 찾아요.)';render()}else updLoc()};
  if(!navigator.geolocation)return fail();
