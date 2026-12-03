@@ -13,7 +13,8 @@ const ALLOWED_SERVICES = new Set([
   'BusSttnInfoInqireService',   // 버스정류소정보 (내 위치 근처 정류장)
   'ArvlInfoInqireService',      // 버스도착정보 (정류장 실시간 도착)
   'BusLcInfoInqireService',     // 버스위치정보 (노선별 버스 위치)
-  'BusRouteInfoInqireService',  // 버스노선정보 (첫차·막차·배차간격)
+  'BusRouteInfoInqireService',  // (TAGO) 버스노선정보 (첫차·막차·배차간격)
+  'BusRoute',                   // 국토교통부_버스노선 (노선·정류장·운행시간)
   'TrainInfoService',           // 열차정보
   'SuburbsBusInfoService',      // 시외버스정보
   'ExpBusInfoService',          // 고속버스정보
