@@ -536,7 +536,8 @@ function guideMap(me,tg,label){
 const LIVE={stops:{},arr:{},busy:{}};
 const tItems=j=>{const it=j&&j.response&&j.response.body&&j.response.body.items;if(!it)return[];const x=it.item;return!x?[]:Array.isArray(x)?x:[x]};
 const tagoURL=(svc,op,q)=>API_BASE?`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`:`https://apis.data.go.kr/1613000/${svc}/${op}?serviceKey=${encodeURIComponent(TAGO_KEY)}&_type=json&${new URLSearchParams(q)}`;
-const tago=(svc,op,q)=>fetch(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
+const tago=(svc,op,q,n=0)=>tago1(svc,op,q).catch(e=>{if(n<2&&/세션|99|Failed to fetch/.test(String(e.message||e)))return new Promise(r=>setTimeout(r,1200*(n+1))).then(()=>tago(svc,op,q,n+1));throw e});
+const tago1=(svc,op,q)=>fetch(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
 /* 실시간 도착: 목표 지점 근처 정류장(좌표 검색 + 이름 검색)을 모아, 가까운 정류장 몇 곳의 도착 예정 버스를 합쳐 보여 줘요 */
 const TAGO_CITY={cc:32010};
 const stopKey=n=>(n||'').replace(/\s*(정류장|환승센터|·.*| 코리아| 커피거리| 수산시장)$/g,'').split(/\s/)[0];
@@ -578,6 +579,9 @@ async function routesAt(city,id){const c=lsGet('ebeon-thr-'+id,DAY);if(c)return 
  const r=tItems(await tago('BusSttnInfoInqireService','getSttnThrghRouteList',{cityCode:city,nodeid:id,numOfRows:50})).map(x=>({id:x.routeid,no:String(x.routeno),end:x.endnodenm}));lsSet('ebeon-thr-'+id,r);return r}
 async function routeStops(city,id){const c=lsGet('ebeon-rt-'+id,DAY*3);if(c)return c;
  const r=tItems(await tago('BusRouteInfoInqireService','getRouteAcctoThrghSttnList',{cityCode:city,routeId:id,numOfRows:400})).sort((p,q)=>+p.nodeord-+q.nodeord).map(x=>({id:x.nodeid,name:x.nodenm,ll:[+x.gpslati,+x.gpslong]}));lsSet('ebeon-rt-'+id,r);return r}
+async function routeInfo(city,id){const c=lsGet('ebeon-ri-'+id,DAY);if(c)return c;const x=tItems(await tago('BusRouteInfoInqireService','getRouteInfoIem',{cityCode:city,routeId:id}))[0]||{};
+ const t4=v=>{v=String(v||'');return v.length>=3?v.padStart(4,'0').slice(0,2)+':'+v.padStart(4,'0').slice(2,4):''};
+ const r={iv:+(x.intervaltime||0),first:t4(x.startvehicletime),last:t4(x.endvehicletime)};lsSet('ebeon-ri-'+id,r);return r}
 async function findDir(a,an,b,bn){const city=TAGO_CITY[REGION.id];
  const [B,A]=await Promise.all([stopsNear(a,an,city,700),stopsNear(b,bn,city,700)]);
  if(!B.length)return{none:'출발지 근처 700m 안에 버스 정류장이 없어요'};if(!A.length)return{none:'목적지 근처 700m 안에 버스 정류장이 없어요'};
@@ -594,8 +598,8 @@ async function findDir(a,an,b,bn){const city=TAGO_CITY[REGION.id];
   if(best)opts.push(best)}
  if(!opts.length)return{none:'한 번에 가는 시내버스가 없어요. 환승이 필요한 구간이에요'};
  opts.sort((p,q)=>p.total-q.total);let best=[];for(const o of opts){if(best.some(x=>x.no===o.no))continue;best.push(o);if(best.length===5)break}
- await Promise.all(best.map(o=>tago('ArvlInfoInqireService','getSttnAcctoSpcifyRouteBusArvlPrearngeInfoList',{cityCode:city,nodeId:o.board.id,routeId:o.rid,numOfRows:5}).then(j=>{const x=tItems(j).sort((p,q)=>+p.arrtime-+q.arrtime)[0];if(x)o.arr={sec:+x.arrtime,cnt:x.arrprevstationcnt,at:Date.now()}}).catch(()=>{})));
- best.sort((p,q)=>((p.arr?p.arr.sec/60:60)+p.total)-((q.arr?q.arr.sec/60:60)+q.total));return{opts:best.slice(0,3)}}
+ await Promise.all(best.map(o=>tago('ArvlInfoInqireService','getSttnAcctoSpcifyRouteBusArvlPrearngeInfoList',{cityCode:city,nodeId:o.board.id,routeId:o.rid,numOfRows:5}).then(j=>{const x=tItems(j).sort((p,q)=>+p.arrtime-+q.arrtime)[0];if(x)o.arr={sec:+x.arrtime,cnt:x.arrprevstationcnt,at:Date.now()}}).catch(()=>{}).then(()=>o.arr?null:routeInfo(city,o.rid).then(ri=>{o.info=ri}).catch(()=>{}))));
+ const wait=o=>o.arr?o.arr.sec/60:o.info&&o.info.iv?o.info.iv/2+5:60,score=o=>wait(o)+o.total+o.w1*.5;best.sort((p,q)=>score(p)-score(q));return{opts:best.slice(0,3)}}
 function dirHTML(a,an,b,bn){if(!TAGO_CITY[REGION.id]||(!API_BASE&&!TAGO_KEY))return'';
  const k=[a,b].map(x=>x.map(y=>y.toFixed(4)).join(',')).join('>');
  if(!DIR.res[k]&&!DIR.busy[k]){DIR.busy[k]=1;findDir(a,an,b,bn).then(r=>DIR.res[k]=r).catch(e=>DIR.res[k]={err:String(e.message||e)}).finally(()=>{DIR.busy[k]=0;const el=document.querySelector(`.dirbox[data-k="${k}"]`);if(el){el.innerHTML=dirInner(k,a,an,b,bn);drawK()}})}
@@ -605,8 +609,8 @@ function dirInner(k,a,an,b,bn){const r=DIR.res[k],head=`<p class="lvh"><span cla
  if(r.err)return head+`<p class="lverr">길을 찾지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
  if(r.none)return head+`<p class="lvwait">${esc(r.none)}. 일정의 예시 안내를 따라 주세요.</p>`;
  const o=r.opts[S.dirPick&&S.dirPick[k]||0]||r.opts[0],mi=MAPS.length;MAPS.push({dir:1,a,b,board:o.board,alight:o.alight,path:o.path});
- const arr=o.arr?(()=>{const m=Math.max(0,Math.round((o.arr.sec-(Date.now()-o.arr.at)/1000)/60));return m<1?'곧 도착':m+'분 뒤 도착'})():'지금 운행 정보 없음';
- return head+(r.opts.length>1?`<div class="chips dirpick">${r.opts.map((x,i)=>`<button class="chip${x===o?' on':''}" data-act="dirPick" data-k="${k}" data-i="${i}">${esc(x.no)}번 · ${x.arr?Math.max(0,Math.round((x.arr.sec-(Date.now()-x.arr.at)/1000)/60))+'분 뒤 도착':'운행 정보 없음'}</button>`).join('')}</div>`:'')+
+ const arr=o.arr?(()=>{const m=Math.max(0,Math.round((o.arr.sec-(Date.now()-o.arr.at)/1000)/60));return m<1?'곧 도착':m+'분 뒤 도착'})():o.info&&(o.info.iv||o.info.last)?[o.info.iv?`배차 약 ${o.info.iv}분`:'',o.info.last?`막차 ${o.info.last}`:''].filter(Boolean).join(' · '):'지금 운행 정보 없음';
+ return head+(r.opts.length>1?`<div class="chips dirpick">${r.opts.map((x,i)=>`<button class="chip${x===o?' on':''}" data-act="dirPick" data-k="${k}" data-i="${i}">${esc(x.no)}번 · ${x.arr?Math.max(0,Math.round((x.arr.sec-(Date.now()-x.arr.at)/1000)/60))+'분 뒤 도착':x.info&&x.info.iv?'배차 '+x.info.iv+'분':'운행 정보 없음'}</button>`).join('')}</div>`:'')+
  `<ol class="dsteps"><li><i class="dw"></i><div><b>${esc(o.board.name)} 정류장까지 걷기</b><span>약 ${o.w1}분 · ${fmtD(o.board.d)}</span></div></li>
  <li><i class="db"></i><div><b><span class="rno">${esc(o.no)}번</span> 타기 <em>${arr}</em></b><span>${esc(o.end)} 방면 · ${o.n}정거장 · 약 ${o.ride}분</span></div></li>
  <li><i class="dw"></i><div><b>${esc(o.alight.name)}에서 내려 걷기</b><span>약 ${o.w2}분 · ${fmtD(o.alight.d)} → ${esc(bn)}</span></div></li></ol>
