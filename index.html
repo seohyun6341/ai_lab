@@ -521,7 +521,7 @@ function guideMap(me,tg,label){
 /* 실시간 도착 정보: 정류장 좌표 → 가까운 실제 정류소(TAGO) → 도착 예정 버스 */
 const LIVE={stops:{},arr:{},busy:{}};
 const tItems=j=>{const it=j&&j.response&&j.response.body&&j.response.body.items;if(!it)return[];const x=it.item;return!x?[]:Array.isArray(x)?x:[x]};
-const tago=(svc,op,q)=>fetch(`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
+const tago=(svc,op,q)=>fetch(`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`).then(async r=>{if(!r.ok){let m=r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r.json()}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
 function liveFor(ll){if(!API_BASE)return null;const k=ll.map(x=>x.toFixed(4)).join(',');const a=LIVE.arr[k];
  if(!LIVE.busy[k]&&(!a||Date.now()-a.at>30000)){LIVE.busy[k]=1;
   const st=LIVE.stops[k]?Promise.resolve(LIVE.stops[k]):tago('BusSttnInfoInqireService','getCrdntPrxmtSttnList',{gpsLati:ll[0],gpsLong:ll[1],numOfRows:10}).then(j=>{const ss=tItems(j).map(x=>({...x,d:distM(ll,[+x.gpslati,+x.gpslong])})).sort((a,b)=>a.d-b.d);LIVE.stops[k]=ss[0]||null;return LIVE.stops[k]});
@@ -529,7 +529,7 @@ function liveFor(ll){if(!API_BASE)return null;const k=ll.map(x=>x.toFixed(4)).jo
    .then(r=>{LIVE.arr[k]={at:Date.now(),...r}}).catch(e=>{LIVE.arr[k]={at:Date.now(),err:String(e.message||e)}}).finally(()=>{LIVE.busy[k]=0;const b=document.getElementById('livebox');if(b&&b.dataset.k===k)b.innerHTML=liveInner(k)})}
  return k}
 function liveInner(k){const a=LIVE.arr[k];if(!a)return'<p class="lvwait">실시간 도착 정보를 불러오는 중…</p>';
- if(a.err)return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(a.err)}). 예시 시간표로 안내하고 있어요.</p>`;
+ if(a.err){const why=/NOT_REGISTERED|PERMISSION|^(20|30)$/.test(a.err)?'공공데이터포털에서 버스정류소정보·버스도착정보 활용신청이 아직 승인되지 않았어요':/TAGO_KEY/.test(a.err)?'중계 서버에 인증키(TAGO_KEY)가 아직 없어요':/Failed to fetch|NetworkError|Load failed/.test(a.err)?'중계 서버에 연결하지 못했어요':a.err;return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(why)}). 예시 시간표로 안내하고 있어요.</p>`}
  const sec=Math.round((Date.now()-a.at)/1000);
  return`<p class="lvh"><span class="lvdot"></span>실시간 · ${esc(a.stop.nodenm)}${a.stop.d>150?` (${fmtD(a.stop.d)} 떨어진 가장 가까운 정류소)`:''}</p>${a.list.length?`<ul class="lvl">${a.list.slice(0,4).map(x=>`<li><span class="rno">${esc(x.routeno)}번</span><b>${Math.max(0,Math.round((+x.arrtime-sec)/60))}분 뒤</b><span>${x.arrprevstationcnt!=null?`${esc(x.arrprevstationcnt)}정거장 전`:''}</span></li>`).join('')}</ul>`:'<p class="lvwait">지금 이 정류소로 오는 버스 정보가 없어요.</p>'}`}
 function liveHTML(ll){const k=liveFor(ll);if(!k)return'';return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
