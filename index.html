@@ -72,6 +72,9 @@ div.f{margin:0 0 16px}
 .live{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 10px}.lvh{margin:0 0 6px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
 .lvdot{width:8px;height:8px;border-radius:50%;background:#18b36b;box-shadow:0 0 0 3px rgba(24,179,107,.2)}.lvl{list-style:none;margin:0;padding:0;display:grid;gap:4px}.lvl li{display:flex;align-items:center;gap:8px;font-size:15px}.lvl li span:last-child{color:var(--mute);font-size:13px;margin-left:auto}
 .lvwait,.lverr{margin:0;font-size:13px;color:var(--mute)}.lverr{color:var(--coral)}
+.dirbox{background:var(--paper);border:1.5px solid var(--lake);border-radius:14px;padding:12px;margin:0 0 10px}.dirpick{margin:0 0 8px}.dirpick .chip{min-height:36px;padding:4px 12px;font-size:14px}
+.dsteps{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:8px}.dsteps li{display:grid;grid-template-columns:14px 1fr;gap:8px;align-items:start}.dsteps i{width:12px;height:12px;border-radius:50%;margin-top:5px}.dsteps i.dw{border:2px dashed var(--mute)}.dsteps i.db{background:var(--lake);border-radius:3px}
+.dsteps b{display:block;font-size:15px}.dsteps em{font-style:normal;color:var(--coral);font-size:14px;margin-left:4px}.dsteps span{display:block;font-size:13.5px;color:var(--mute)}.dsum{font-weight:700;margin:0 0 8px;font-size:15px}
 .guide{border:2px solid var(--lake);border-radius:18px;padding:14px;margin:0 0 12px}
 .gh .gk{display:inline-block;background:var(--lake);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-bottom:4px}
 .gh b{display:block;font-size:19px;line-height:1.3}.gh p{margin:2px 0 8px;color:var(--mute);font-size:15px}
@@ -409,8 +412,14 @@ let TAGO_KEY='';try{TAGO_KEY=localStorage.getItem('ebeon-tago-key')||''}catch(e)
 let KREADY=false,MAPS=[],KSTAT='시작 전';
 if(KAKAO_JS_KEY){const go=()=>{try{KSTAT='지도 준비 중';kakao.maps.load(()=>{KREADY=true;KSTAT='완료';render()})}catch(e){KSTAT='지도 준비 실패: '+(e&&e.message||e)}};
  if(window.kakao&&window.kakao.maps&&window.kakao.maps.load)go();else{let tries=0;const add=()=>{tries++;const sc=document.createElement('script');sc.referrerPolicy=tries%2?'origin':'no-referrer';sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(KAKAO_JS_KEY)+(tries>1?'&r='+Date.now():'');sc.onload=go;sc.onerror=()=>{sc.remove();KSTAT='카카오 지도 파일을 받지 못했어요('+tries+'번째 시도)';if(tries<8)setTimeout(add,Math.min(1000*tries,4000));else render()};document.head.appendChild(sc)};add()}}
+function drawDirK(el,d){const K=kakao.maps,L=ll=>new K.LatLng(ll[0],ll[1]),map=new K.Map(el,{center:L(d.a),level:5}),bd=new K.LatLngBounds();
+ const line=(pts,c,w,dash)=>{new K.Polyline({map,path:pts.map(L),strokeWeight:w,strokeColor:c,strokeOpacity:.95,strokeStyle:dash?'shortdash':'solid'});pts.forEach(x=>bd.extend(L(x)))};
+ line([d.a,d.board.ll],'#566978',3,1);line(d.path,'#0b5d8f',5,0);line([d.alight.ll,d.b],'#566978',3,1);
+ [[d.board.ll,'타는 곳 · '+d.board.name],[d.alight.ll,'내리는 곳 · '+d.alight.name]].forEach(([ll,n])=>new K.CustomOverlay({map,position:L(ll),yAnchor:1,content:`<div class="kstop">${esc(n)}</div>`}));
+ new K.CustomOverlay({map,position:L(d.a),yAnchor:.5,content:'<div class="kme"></div>'});new K.CustomOverlay({map,position:L(d.b),yAnchor:.5,content:'<div class="kpin hub">★</div>'});
+ map.setBounds(bd,40,40,40,40)}
 function drawK(){if(!KREADY)return;const K=kakao.maps;
- document.querySelectorAll('.kmap').forEach(el=>{const d=MAPS[+el.dataset.mi];if(!d)return;
+ document.querySelectorAll('.kmap').forEach(el=>{if(el.dataset.drawn)return;const d=MAPS[+el.dataset.mi];if(!d)return;if(d.dir){el.dataset.drawn=1;drawDirK(el,d);return}
   const L=ll=>new K.LatLng(ll[0],ll[1]),map=new K.Map(el,{center:L(d.nodes[0].ll),level:7}),bd=new K.LatLngBounds(),NS=d.guide&&d.me?d.nodes.concat([{ll:d.me}]):d.nodes;
   d.segs.forEach(g=>{const a=NS[g.a].ll,b=NS[g.b].ll;new K.Polyline({map,path:[L(a),L(b)],strokeWeight:g.kind==='bus'?5:3,strokeColor:g.cur?'#ff5a3c':g.kind==='bus'?'#0b5d8f':'#566978',strokeOpacity:g.done?.35:.9,strokeStyle:g.kind==='bus'?'solid':'shortdash',endArrow:true})});
     NS.forEach((x,i)=>{bd.extend(L(x.ll));if(d.guide&&!x.stop)return;new K.CustomOverlay({map,position:L(x.ll),yAnchor:d.guide?1:.5,content:d.guide?`<div class="kstop">${esc(x.name)}</div>`:`<div class="kpin${x.hub?' hub':''}" title="${esc(x.name)}">${i+1}</div>`})});
@@ -555,6 +564,52 @@ function liveInner(k){const a=LIVE.arr[k];if(!a)return'<p class="lvwait">실시�
  return`<p class="lvh"><span class="lvdot"></span>실시간 · ${esc(a.stops[0].nodenm)}${a.stops[0].d>150?` (${fmtD(a.stops[0].d)})`:''} 근처 정류장</p>${a.list.length?`<ul class="lvl">${a.list.slice(0,5).map(x=>{const m=Math.max(0,Math.round((+x.arrtime-sec)/60));return`<li><span class="rno">${esc(x.routeno)}번</span><b>${m<1?'곧 도착':m+'분 뒤'}</b><span>${names.length>1?esc(x.stop.nodenm)+' · ':''}${x.arrprevstationcnt!=null?`${esc(x.arrprevstationcnt)}정거장 전`:''}</span></li>`}).join('')}</ul>`:'<p class="lvwait">지금 근처 정류장으로 오는 버스가 없어요.</p>'}`}
 const keyForm=()=>`<form class="live keyf" id="keyForm"><p class="lvh">실시간 버스 정보 켜기</p><p class="lvwait">공공데이터포털 마이페이지의 일반 인증키를 붙여 넣으면 이 기기에서만 저장돼요.</p><div class="textin"><input id="keyIn" type="password" autocomplete="off" placeholder="일반 인증키" aria-label="공공데이터포털 일반 인증키"><button>저장</button></div></form>`;
 function liveHTML(ll,name){const k=liveFor(ll,name);if(!k)return API_BASE?'':keyForm();return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
+/* ===== 앱 안 길찾기: 실제 시내버스 노선으로 출발지 → 목적지 (환승 없이 한 번에 가는 버스) ===== */
+const DIR={res:{},busy:{}};
+const lsGet=(k,ms)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');if(v&&Date.now()-v.at<ms)return v.d}catch(e){}return null};
+const lsSet=(k,d)=>{try{localStorage.setItem(k,JSON.stringify({at:Date.now(),d}))}catch(e){}};
+const DAY=864e5;
+async function stopsNear(ll,name,city,max){const kw=stopKey(name);
+ const [a,b]=await Promise.all([tago('BusSttnInfoInqireService','getCrdntPrxmtSttnList',{gpsLati:ll[0],gpsLong:ll[1],numOfRows:15}).then(tItems).catch(()=>[]),
+  kw&&kw.length>=2?tago('BusSttnInfoInqireService','getSttnNoList',{cityCode:city,nodeNm:kw,numOfRows:20}).then(tItems).catch(()=>[]):[]]);
+ const seen=new Set(),out=[];for(const s of a.concat(b)){if(seen.has(s.nodeid))continue;seen.add(s.nodeid);const d=distM(ll,[+s.gpslati,+s.gpslong]);if(d<=max)out.push({id:s.nodeid,name:s.nodenm,ll:[+s.gpslati,+s.gpslong],d})}
+ return out.sort((p,q)=>p.d-q.d)}
+async function routesAt(city,id){const c=lsGet('ebeon-thr-'+id,DAY);if(c)return c;
+ const r=tItems(await tago('BusSttnInfoInqireService','getSttnThrghRouteList',{cityCode:city,nodeid:id,numOfRows:50})).map(x=>({id:x.routeid,no:String(x.routeno),end:x.endnodenm}));lsSet('ebeon-thr-'+id,r);return r}
+async function routeStops(city,id){const c=lsGet('ebeon-rt-'+id,DAY*3);if(c)return c;
+ const r=tItems(await tago('BusRouteInfoInqireService','getRouteAcctoThrghSttnList',{cityCode:city,routeId:id,numOfRows:400})).sort((p,q)=>+p.nodeord-+q.nodeord).map(x=>({id:x.nodeid,name:x.nodenm,ll:[+x.gpslati,+x.gpslong]}));lsSet('ebeon-rt-'+id,r);return r}
+async function findDir(a,an,b,bn){const city=TAGO_CITY[REGION.id];
+ const [B,A]=await Promise.all([stopsNear(a,an,city,700),stopsNear(b,bn,city,700)]);
+ if(!B.length)return{none:'출발지 근처 700m 안에 버스 정류장이 없어요'};if(!A.length)return{none:'목적지 근처 700m 안에 버스 정류장이 없어요'};
+ const bset=new Map(B.slice(0,6).map(s=>[s.id,s])),aset=new Map(A.slice(0,8).map(s=>[s.id,s]));
+ const rl=[];for(const s of bset.values()){for(const r of await routesAt(city,s.id))if(!rl.some(x=>x.id===r.id))rl.push(r)}
+ const opts=[];
+ for(const r of rl.slice(0,14)){const ss=await routeStops(city,r.id);
+  for(let i=0;i<ss.length;i++){if(!bset.has(ss[i].id))continue;
+   for(let j=i+1;j<ss.length&&j-i<=60;j++){if(!aset.has(ss[j].id))continue;
+    const bo=bset.get(ss[i].id),al=aset.get(ss[j].id),seg=ss.slice(i,j+1);let m=0;for(let k=1;k<seg.length;k++)m+=distM(seg[k-1].ll,seg[k].ll);
+    const ride=Math.max(2,Math.round(m/330+(j-i)*.3)),w1=Math.max(1,Math.ceil(bo.d/67)),w2=Math.max(1,Math.ceil(al.d/67));
+    opts.push({no:r.no,rid:r.id,end:r.end,board:bo,alight:al,n:j-i,ride,w1,w2,total:w1+ride+w2,path:seg.map(x=>x.ll)});break}}}
+ if(!opts.length)return{none:'한 번에 가는 시내버스가 없어요. 환승이 필요한 구간이에요'};
+ opts.sort((p,q)=>p.total-q.total);const best=[];for(const o of opts){if(best.some(x=>x.no===o.no))continue;best.push(o);if(best.length===3)break}
+ await Promise.all(best.map(o=>tago('ArvlInfoInqireService','getSttnAcctoSpcifyRouteBusArvlPrearngeInfoList',{cityCode:city,nodeId:o.board.id,routeId:o.rid,numOfRows:5}).then(j=>{const x=tItems(j).sort((p,q)=>+p.arrtime-+q.arrtime)[0];if(x)o.arr={sec:+x.arrtime,cnt:x.arrprevstationcnt,at:Date.now()}}).catch(()=>{})));
+ best.sort((p,q)=>((p.arr?p.arr.sec/60:30)+p.total)-((q.arr?q.arr.sec/60:30)+q.total));return{opts:best}}
+function dirHTML(a,an,b,bn){if(!TAGO_CITY[REGION.id]||(!API_BASE&&!TAGO_KEY))return'';
+ const k=[a,b].map(x=>x.map(y=>y.toFixed(4)).join(',')).join('>');
+ if(!DIR.res[k]&&!DIR.busy[k]){DIR.busy[k]=1;findDir(a,an,b,bn).then(r=>DIR.res[k]=r).catch(e=>DIR.res[k]={err:String(e.message||e)}).finally(()=>{DIR.busy[k]=0;const el=document.querySelector(`.dirbox[data-k="${k}"]`);if(el){el.innerHTML=dirInner(k,a,an,b,bn);drawK()}})}
+ return`<div class="dirbox" data-k="${k}">${dirInner(k,a,an,b,bn)}</div>`}
+function dirInner(k,a,an,b,bn){const r=DIR.res[k],head=`<p class="lvh"><span class="lvdot"></span>실제 버스로 가는 길 · ${esc(bn)}까지</p>`;
+ if(!r)return head+'<p class="lvwait">실제 노선에서 한 번에 가는 버스를 찾는 중…</p>';
+ if(r.err)return head+`<p class="lverr">길을 찾지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
+ if(r.none)return head+`<p class="lvwait">${esc(r.none)}. 일정의 예시 안내를 따라 주세요.</p>`;
+ const o=r.opts[S.dirPick&&S.dirPick[k]||0]||r.opts[0],mi=MAPS.length;MAPS.push({dir:1,a,b,board:o.board,alight:o.alight,path:o.path});
+ const arr=o.arr?(()=>{const m=Math.max(0,Math.round((o.arr.sec-(Date.now()-o.arr.at)/1000)/60));return m<1?'곧 도착':m+'분 뒤 도착'})():'지금 운행 정보 없음';
+ return head+(r.opts.length>1?`<div class="chips dirpick">${r.opts.map((x,i)=>`<button class="chip${x===o?' on':''}" data-act="dirPick" data-k="${k}" data-i="${i}">${esc(x.no)}번 · ${x.total}분</button>`).join('')}</div>`:'')+
+ `<ol class="dsteps"><li><i class="dw"></i><div><b>${esc(o.board.name)} 정류장까지 걷기</b><span>약 ${o.w1}분 · ${fmtD(o.board.d)}</span></div></li>
+ <li><i class="db"></i><div><b><span class="rno">${esc(o.no)}번</span> 타기 <em>${arr}</em></b><span>${esc(o.end)} 방면 · ${o.n}정거장 · 약 ${o.ride}분</span></div></li>
+ <li><i class="dw"></i><div><b>${esc(o.alight.name)}에서 내려 걷기</b><span>약 ${o.w2}분 · ${fmtD(o.alight.d)} → ${esc(bn)}</span></div></li></ol>
+ <p class="dsum">총 약 ${o.total}분${o.arr?' + 기다리는 시간':''}</p>
+ ${KREADY?`<div class="kmap g" data-mi="${mi}" role="img" aria-label="${esc(bn)}까지 버스 경로 지도"></div>`:''}<p class="gfoot">국토교통부 실시간 노선 기준 · 걷는 길은 직선으로 표시돼요.</p>`}
 function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
  const onBus=st.find(s=>s.k==='bus'&&s.dep<=now&&now<s.arr);
  if(onBus)return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${esc(onBus.toStop||onBus.to)}에서 내리세요</b><p>${onBus.no}번 버스 안 · ${hm(onBus.arr)} 도착 예정 (약 ${onBus.arr-now}분)</p></div>${guideMap((locNow()||{}).ll,llOfName(onBus.to),onBus.toStop||onBus.to)}</div>`;
@@ -565,7 +620,7 @@ function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
   how=d<60?(isBus?`<p class="gnow">정류장에 도착했어요 · ${nm.no}번 버스 ${hm(nm.dep)} 승차</p>`:`<p class="gnow">도착했어요</p>`)
    :`<div class="gdir"><span class="garr" style="transform:rotate(${Math.round(b)}deg)" aria-hidden="true">↑</span><div><b>${dirName(b)}쪽으로 ${fmtD(d)}</b><p>걸어서 약 ${wm}분${isBus?` · ${hm(nm.dep-wm-3)}까지 출발하세요`:''}</p></div></div>`}
  else how=`<p class="gnote">위치를 켜면 여기서 정류장까지 방향과 거리를 바로 알려 드려요. <button class="mini" data-act="locAllow">위치 켜기</button></p>`;
- return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${nm.no}번 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${isBus?liveHTML(tg,label):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p></div>`}
+ return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${nm.no}번 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${(()=>{const fromN=isBus?nm.from:nm.from,toN=nm.to,fl=me||llOfName(fromN),tl=llOfName(toN);return dirHTML(fl,me?'':fromN,tl,toN)})()}${isBus?liveHTML(tg,label):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p></div>`}
 function locAllow(){S.loc={mode:'asking',pendingQuick:S.loc.pendingQuick};updLoc();
  const fail=()=>{if(S.loc.mode==='real')return;const q=S.loc.pendingQuick;S.loc={mode:'demo',far:false};if(q){S.locMsg='위치를 받을 수 없어요. 아래에서 출발지를 검색해 주세요. (이 미리보기 화면은 브라우저가 위치 권한을 막아 두었어요. 실제 앱에서는 휴대폰 GPS로 찾아요.)';render()}else updLoc()};
  if(!navigator.geolocation)return fail();
@@ -938,6 +993,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
    else{const a=anchorOf(T.steps,T.now);T.steps=x.steps;if(x.extra){const s=T.steps[a.i];if(s&&s.k==='stay')s.extras.push(x.extra)}}
    S.sheet=null;break}
   case'closeSheet':S.sheet=null;break;
+  case'dirPick':S.dirPick=S.dirPick||{};S.dirPick[el.dataset.k]=+el.dataset.i;break;
   case'keyReset':TAGO_KEY='';try{localStorage.removeItem('ebeon-tago-key')}catch(x){}LIVE.arr={};LIVE.stops={};break;
   default:return}
  render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
