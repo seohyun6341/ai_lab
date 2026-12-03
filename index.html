@@ -404,6 +404,8 @@ const KAKAO_JS_KEY='ff71b5bac36447809f11aa9d474802d5';
    Cloudflare에 올린 중계 서버 주소를 넣으세요. 예: 'https://ebeon-tago.아이디.workers.dev'
    공공데이터포털 인증키는 여기에 넣지 말고 중계 서버의 비밀 설정(TAGO_KEY)에만 넣으세요. */
 const API_BASE='';
+/* 중계 서버가 없으면, 사용자가 앱 화면에서 넣은 공공데이터포털 인증키(이 기기 브라우저에만 저장)로 바로 불러요. 파일에는 키를 넣지 않아요. */
+let TAGO_KEY='';try{TAGO_KEY=localStorage.getItem('ebeon-tago-key')||''}catch(e){}
 let KREADY=false,MAPS=[],KSTAT='시작 전';
 if(KAKAO_JS_KEY){const go=()=>{try{KSTAT='지도 준비 중';kakao.maps.load(()=>{KREADY=true;KSTAT='완료';render()})}catch(e){KSTAT='지도 준비 실패: '+(e&&e.message||e)}};
  if(window.kakao&&window.kakao.maps&&window.kakao.maps.load)go();else{let tries=0;const add=()=>{tries++;const sc=document.createElement('script');sc.referrerPolicy=tries%2?'origin':'no-referrer';sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(KAKAO_JS_KEY)+(tries>1?'&r='+Date.now():'');sc.onload=go;sc.onerror=()=>{sc.remove();KSTAT='카카오 지도 파일을 받지 못했어요('+tries+'번째 시도)';if(tries<8)setTimeout(add,Math.min(1000*tries,4000));else render()};document.head.appendChild(sc)};add()}}
@@ -521,18 +523,20 @@ function guideMap(me,tg,label){
 /* 실시간 도착 정보: 정류장 좌표 → 가까운 실제 정류소(TAGO) → 도착 예정 버스 */
 const LIVE={stops:{},arr:{},busy:{}};
 const tItems=j=>{const it=j&&j.response&&j.response.body&&j.response.body.items;if(!it)return[];const x=it.item;return!x?[]:Array.isArray(x)?x:[x]};
-const tago=(svc,op,q)=>fetch(`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`).then(async r=>{if(!r.ok){let m=r.status;try{m=(await r.json()).error||m}catch(e){}throw new Error(m)}return r.json()}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
-function liveFor(ll){if(!API_BASE)return null;const k=ll.map(x=>x.toFixed(4)).join(',');const a=LIVE.arr[k];
+const tagoURL=(svc,op,q)=>API_BASE?`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`:`https://apis.data.go.kr/1613000/${svc}/${op}?serviceKey=${encodeURIComponent(TAGO_KEY)}&_type=json&${new URLSearchParams(q)}`;
+const tago=(svc,op,q)=>fetch(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
+function liveFor(ll){if(!API_BASE&&!TAGO_KEY)return null;const k=ll.map(x=>x.toFixed(4)).join(',');const a=LIVE.arr[k];
  if(!LIVE.busy[k]&&(!a||Date.now()-a.at>30000)){LIVE.busy[k]=1;
   const st=LIVE.stops[k]?Promise.resolve(LIVE.stops[k]):tago('BusSttnInfoInqireService','getCrdntPrxmtSttnList',{gpsLati:ll[0],gpsLong:ll[1],numOfRows:10}).then(j=>{const ss=tItems(j).map(x=>({...x,d:distM(ll,[+x.gpslati,+x.gpslong])})).sort((a,b)=>a.d-b.d);LIVE.stops[k]=ss[0]||null;return LIVE.stops[k]});
   st.then(stop=>{if(!stop)throw new Error('주변 정류소 없음');return tago('ArvlInfoInqireService','getSttnAcctoArvlPrearngeInfoList',{cityCode:stop.citycode,nodeId:stop.nodeid,numOfRows:20}).then(j=>({stop,list:tItems(j).sort((a,b)=>+a.arrtime-+b.arrtime)}))})
    .then(r=>{LIVE.arr[k]={at:Date.now(),...r}}).catch(e=>{LIVE.arr[k]={at:Date.now(),err:String(e.message||e)}}).finally(()=>{LIVE.busy[k]=0;const b=document.getElementById('livebox');if(b&&b.dataset.k===k)b.innerHTML=liveInner(k)})}
  return k}
 function liveInner(k){const a=LIVE.arr[k];if(!a)return'<p class="lvwait">실시간 도착 정보를 불러오는 중…</p>';
- if(a.err){const why=/NOT_REGISTERED|PERMISSION|^(20|30)$/.test(a.err)?'공공데이터포털에서 버스정류소정보·버스도착정보 활용신청이 아직 승인되지 않았어요':/TAGO_KEY/.test(a.err)?'중계 서버에 인증키(TAGO_KEY)가 아직 없어요':/Failed to fetch|NetworkError|Load failed/.test(a.err)?'중계 서버에 연결하지 못했어요':a.err;return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(why)}). 예시 시간표로 안내하고 있어요.</p>`}
+ if(a.err){const why=/NOT_REGISTERED|PERMISSION|^(20|30)$/.test(a.err)?'공공데이터포털에서 버스정류소정보·버스도착정보 활용신청이 아직 승인되지 않았어요':/TAGO_KEY/.test(a.err)?'중계 서버에 인증키(TAGO_KEY)가 아직 없어요':/Failed to fetch|NetworkError|Load failed/.test(a.err)?'중계 서버에 연결하지 못했어요':a.err;return`<p class="lverr">실시간 정보를 받지 못했어요 (${esc(why)}). 예시 시간표로 안내하고 있어요.${API_BASE?'':' <button class="mini" data-act="keyReset">인증키 다시 넣기</button>'}</p>`}
  const sec=Math.round((Date.now()-a.at)/1000);
  return`<p class="lvh"><span class="lvdot"></span>실시간 · ${esc(a.stop.nodenm)}${a.stop.d>150?` (${fmtD(a.stop.d)} 떨어진 가장 가까운 정류소)`:''}</p>${a.list.length?`<ul class="lvl">${a.list.slice(0,4).map(x=>`<li><span class="rno">${esc(x.routeno)}번</span><b>${Math.max(0,Math.round((+x.arrtime-sec)/60))}분 뒤</b><span>${x.arrprevstationcnt!=null?`${esc(x.arrprevstationcnt)}정거장 전`:''}</span></li>`).join('')}</ul>`:'<p class="lvwait">지금 이 정류소로 오는 버스 정보가 없어요.</p>'}`}
-function liveHTML(ll){const k=liveFor(ll);if(!k)return'';return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
+const keyForm=()=>`<form class="live keyf" id="keyForm"><p class="lvh">실시간 버스 정보 켜기</p><p class="lvwait">공공데이터포털 마이페이지의 일반 인증키를 붙여 넣으면 이 기기에서만 저장돼요.</p><div class="textin"><input id="keyIn" type="password" autocomplete="off" placeholder="일반 인증키" aria-label="공공데이터포털 일반 인증키"><button>저장</button></div></form>`;
+function liveHTML(ll){const k=liveFor(ll);if(!k)return API_BASE?'':keyForm();return`<div class="live" id="livebox" data-k="${k}">${liveInner(k)}</div>`}
 function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
  const onBus=st.find(s=>s.k==='bus'&&s.dep<=now&&now<s.arr);
  if(onBus)return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${esc(onBus.toStop||onBus.to)}에서 내리세요</b><p>${onBus.no}번 버스 안 · ${hm(onBus.arr)} 도착 예정 (약 ${onBus.arr-now}분)</p></div>${guideMap((locNow()||{}).ll,llOfName(onBus.to),onBus.toStop||onBus.to)}</div>`;
@@ -915,6 +919,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
    else{const a=anchorOf(T.steps,T.now);T.steps=x.steps;if(x.extra){const s=T.steps[a.i];if(s&&s.k==='stay')s.extras.push(x.extra)}}
    S.sheet=null;break}
   case'closeSheet':S.sheet=null;break;
+  case'keyReset':TAGO_KEY='';try{localStorage.removeItem('ebeon-tago-key')}catch(x){}LIVE.arr={};LIVE.stops={};break;
   default:return}
  render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&e.target.type!=='checkbox')S.form[f]=e.target.value;if(e.target.id==='kwText')S.text=e.target.value;if(e.target.id==='tripText')S.tripText=e.target.value;if(e.target.id==='edText')S.edText=e.target.value;if(e.target.id==='spotQ'){S.spotQ=e.target.value;const l=$('#spotList');if(l)l.innerHTML=spotList()}if(e.target.id==='fromQ'){S.fromQ=e.target.value;const l=$('#fromList');l.hidden=false;l.innerHTML=originList()}});
@@ -922,12 +927,12 @@ document.addEventListener('focusin',e=>{if(e.target.id==='fromQ'&&!S.fromOpen){S
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.edat){const id=e.target.dataset.edat,v=e.target.value;edApply(p=>{if(v)p.at[id]=tm(v);else delete p.at[id]});render();return}
  if(e.target.dataset&&e.target.dataset.edadd){const id=e.target.value;if(id){edApply(p=>{p.seq.push(id)});render()}return}
  const f=e.target.dataset&&e.target.dataset.f;if(f&&e.target.type==='checkbox'){S.form[f]=e.target.checked;render();return}if(f){S.form[f]=e.target.value;if((f==='date'||f==='stay')&&S.screen==='pre1')render()}});
-document.addEventListener('submit',e=>{if(e.target.id==='edForm'){e.preventDefault();const v=(S.edText||'').trim();if(!v)return;S.edText='';edCommand(v);render();return}
+document.addEventListener('submit',e=>{if(e.target.id==='keyForm'){e.preventDefault();const v=(document.getElementById('keyIn').value||'').trim();if(!v)return;TAGO_KEY=v;try{localStorage.setItem('ebeon-tago-key',v)}catch(x){}LIVE.arr={};LIVE.stops={};const g=document.getElementById('guidebox');if(g){g.innerHTML=guideHTML();drawK()}return}if(e.target.id==='edForm'){e.preventDefault();const v=(S.edText||'').trim();if(!v)return;S.edText='';edCommand(v);render();return}
  if(e.target.id==='tripForm'){e.preventDefault();const v=S.tripText.trim();if(!v)return;S.tripText='';tripSay(v);render()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;render()}if(e.key==='Enter'&&e.target.id==='fromQ'){e.preventDefault();const r=searchOrigins(S.fromQ);if(r.length){S.form.origin=r[0];S.fromQ='';S.fromOpen=false;render()}}
  if(e.key==='Enter'&&e.target.id==='kwText'){e.preventDefault();S.exclude=[];S.tab=0;build();render()}});
 render();
-setInterval(()=>{if(API_BASE&&S.screen==='trip'){const g=document.getElementById('guidebox');if(g){g.innerHTML=guideHTML();drawK()}}},30000);
+setInterval(()=>{if((API_BASE||TAGO_KEY)&&S.screen==='trip'){const g=document.getElementById('guidebox');if(g){g.innerHTML=guideHTML();drawK()}}},30000);
 }
 </script>
 </body>
