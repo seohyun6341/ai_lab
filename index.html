@@ -556,8 +556,9 @@ function guideMap(me,tg,label){
 const LIVE={stops:{},arr:{},busy:{}};
 const tItems=j=>{const it=j&&j.response&&j.response.body&&j.response.body.items;if(!it)return[];const x=it.item;return!x?[]:Array.isArray(x)?x:[x]};
 const tagoURL=(svc,op,q)=>API_BASE?`${API_BASE.replace(/\/$/,'')}/tago/${svc}/${op}?${new URLSearchParams(q)}`:`https://apis.data.go.kr/1613000/${svc}/${op}?serviceKey=${encodeURIComponent(TAGO_KEY)}&_type=json&${new URLSearchParams(q)}`;
-const tago=(svc,op,q,n=0)=>tago1(svc,op,q).catch(e=>{if(n<2&&/세션|99|Failed to fetch/.test(String(e.message||e)))return new Promise(r=>setTimeout(r,1200*(n+1))).then(()=>tago(svc,op,q,n+1));throw e});
-const tago1=(svc,op,q)=>fetch(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
+const tago=(svc,op,q,n=0)=>tago1(svc,op,q).catch(e=>{if(n<1&&/세션|99|Failed to fetch|응답 지연/.test(String(e.message||e)))return new Promise(r=>setTimeout(r,1200*(n+1))).then(()=>tago(svc,op,q,n+1));throw e});
+const fetchT=(u,ms=9000)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),ms);return fetch(u,{signal:c.signal}).catch(e=>{throw new Error(e.name==='AbortError'?'응답 지연':e.message)}).finally(()=>clearTimeout(tm))};
+const tago1=(svc,op,q)=>fetchT(tagoURL(svc,op,q)).then(async r=>{const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){const m=tx.match(/<(?:returnAuthMsg|errMsg|resultMsg)>([^<]*)</);throw new Error(m?m[1]:r.status)}const h=j&&j.OpenAPI_ServiceResponse&&j.OpenAPI_ServiceResponse.cmmMsgHeader;if(h)throw new Error(h.errMsg||h.returnAuthMsg||r.status);if(!r.ok)throw new Error(j.error||r.status);return j}).then(j=>{const c=j&&j.response&&j.response.header&&j.response.header.resultCode;if(c&&c!=='00')throw new Error(j.response.header.resultMsg||c);return j});
 /* 실시간 도착: 목표 지점 근처 정류장(좌표 검색 + 이름 검색)을 모아, 가까운 정류장 몇 곳의 도착 예정 버스를 합쳐 보여 줘요 */
 const TAGO_CITY={cc:32010};
 const stopKey=n=>(n||'').replace(/\s*(정류장|환승센터|·.*| 코리아| 커피거리| 수산시장)$/g,'').split(/\s/)[0];
@@ -606,9 +607,11 @@ async function findDir(a,an,b,bn){const city=TAGO_CITY[REGION.id];
  const [B,A]=await Promise.all([stopsNear(a,an,city,700),stopsNear(b,bn,city,700)]);
  if(!B.length)return{none:'출발지 근처 700m 안에 버스 정류장이 없어요'};if(!A.length)return{none:'목적지 근처 700m 안에 버스 정류장이 없어요'};
  const bset=new Map(B.slice(0,6).map(s=>[s.id,s])),aset=new Map(A.slice(0,8).map(s=>[s.id,s]));
- const rl=[];for(const s of bset.values()){for(const r of await routesAt(city,s.id))if(!rl.some(x=>x.id===r.id))rl.push(r)}
+ const rl=[];for(const rs of await Promise.all([...bset.values()].map(s=>routesAt(city,s.id).catch(()=>[]))))for(const r of rs)if(!rl.some(x=>x.id===r.id))rl.push(r);
+ if(!rl.length)throw new Error('응답 지연');
  const opts=[];
- for(const r of rl.slice(0,14)){const ss=await routeStops(city,r.id);
+ const RL=rl.slice(0,10),SS={};for(let x=0;x<RL.length;x+=4)await Promise.all(RL.slice(x,x+4).map(r=>routeStops(city,r.id).then(v=>SS[r.id]=v).catch(()=>SS[r.id]=[])));
+ for(const r of RL){const ss=SS[r.id]||[];
   let best=null;
   for(let i=0;i<ss.length;i++){if(!bset.has(ss[i].id))continue;
    for(let j=i+1;j<ss.length&&j-i<=60;j++){if(!aset.has(ss[j].id))continue;
@@ -626,7 +629,7 @@ function dirHTML(a,an,b,bn){if(!TAGO_CITY[REGION.id]||(!API_BASE&&!TAGO_KEY))ret
  return`<div class="dirbox" data-k="${k}">${dirInner(k,a,an,b,bn)}</div>`}
 function dirInner(k,a,an,b,bn){const r=DIR.res[k],head=`<p class="lvh"><span class="lvdot"></span>실제 버스로 가는 길 · ${esc(bn)}까지</p>`;
  if(!r)return head+'<p class="lvwait">실제 노선에서 한 번에 가는 버스를 찾는 중…</p>';
- if(r.err)return head+`<p class="lverr">길을 찾지 못했어요. 잠시 후 다시 열어 주세요.</p>`;
+ if(r.err)return head+`<p class="lverr">국토교통부 버스 서버가 지금 느려서 길을 찾지 못했어요. <button class="mini" data-act="dirRetry" data-k="${k}">다시 찾기</button></p>`;
  if(r.none)return head+`<p class="lvwait">${esc(r.none)}. 일정의 예시 안내를 따라 주세요.</p>`;
  const o=r.opts[S.dirPick&&S.dirPick[k]||0]||r.opts[0],mi=MAPS.length;MAPS.push({dir:1,a,b,board:o.board,alight:o.alight,path:o.path});
  const arr=o.arr?(()=>{const m=Math.max(0,Math.round((o.arr.sec-(Date.now()-o.arr.at)/1000)/60));return m<1?'곧 도착':m+'분 뒤 도착'})():o.info&&(o.info.iv||o.info.last)?[o.info.iv?`배차 약 ${o.info.iv}분`:'',o.info.last?`막차 ${o.info.last}`:''].filter(Boolean).join(' · '):'지금 운행 정보 없음';
@@ -1026,10 +1029,11 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'trow':S.rowOpen=S.rowOpen||{};S.rowOpen[el.dataset.k]=el.dataset.o!=='1';break;
   case'boarded':T.boarded=T.boarded||{};T.boarded[el.dataset.k]=1;break;
   case'showMap':S.showMap=!S.showMap;break;
+  case'dirRetry':delete DIR.res[el.dataset.k];break;
   case'dirPick':S.dirPick=S.dirPick||{};S.dirPick[el.dataset.k]=+el.dataset.i;break;
   case'keyReset':TAGO_KEY='';try{localStorage.removeItem('ebeon-tago-key')}catch(x){}LIVE.arr={};LIVE.stops={};break;
   default:return}
- render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='trow'&&act!=='boarded'&&act!=='showMap'&&act!=='dirPick'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
+ render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='trow'&&act!=='boarded'&&act!=='showMap'&&act!=='dirPick'&&act!=='dirRetry'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&e.target.type!=='checkbox')S.form[f]=e.target.value;if(e.target.id==='kwText')S.text=e.target.value;if(e.target.id==='tripText')S.tripText=e.target.value;if(e.target.id==='edText')S.edText=e.target.value;if(e.target.id==='spotQ'){S.spotQ=e.target.value;const l=$('#spotList');if(l)l.innerHTML=spotList()}if(e.target.id==='fromQ'){S.fromQ=e.target.value;const l=$('#fromList');l.hidden=false;l.innerHTML=originList()}});
 document.addEventListener('focusin',e=>{if(e.target.id==='fromQ'&&!S.fromOpen){S.fromOpen=true;const l=$('#fromList');l.hidden=false;l.innerHTML=originList();e.target.setAttribute('aria-expanded','true')}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.edat){const id=e.target.dataset.edat,v=e.target.value;edApply(p=>{if(v)p.at[id]=tm(v);else delete p.at[id]});render();return}
