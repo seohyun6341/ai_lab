@@ -585,15 +585,17 @@ async function findDir(a,an,b,bn){const city=TAGO_CITY[REGION.id];
  const rl=[];for(const s of bset.values()){for(const r of await routesAt(city,s.id))if(!rl.some(x=>x.id===r.id))rl.push(r)}
  const opts=[];
  for(const r of rl.slice(0,14)){const ss=await routeStops(city,r.id);
+  let best=null;
   for(let i=0;i<ss.length;i++){if(!bset.has(ss[i].id))continue;
    for(let j=i+1;j<ss.length&&j-i<=60;j++){if(!aset.has(ss[j].id))continue;
     const bo=bset.get(ss[i].id),al=aset.get(ss[j].id),seg=ss.slice(i,j+1);let m=0;for(let k=1;k<seg.length;k++)m+=distM(seg[k-1].ll,seg[k].ll);
-    const ride=Math.max(2,Math.round(m/330+(j-i)*.3)),w1=Math.max(1,Math.ceil(bo.d/67)),w2=Math.max(1,Math.ceil(al.d/67));
-    opts.push({no:r.no,rid:r.id,end:r.end,board:bo,alight:al,n:j-i,ride,w1,w2,total:w1+ride+w2,path:seg.map(x=>x.ll)});break}}}
+    const ride=Math.max(2,Math.round(m/330+(j-i)*.3)),w1=Math.max(1,Math.ceil(bo.d/67)),w2=Math.max(1,Math.ceil(al.d/67)),o={no:r.no,rid:r.id,end:r.end,board:bo,alight:al,n:j-i,ride,w1,w2,total:w1+ride+w2,path:seg.map(x=>x.ll)};
+    if(!best||o.total<best.total)best=o;break}}
+  if(best)opts.push(best)}
  if(!opts.length)return{none:'한 번에 가는 시내버스가 없어요. 환승이 필요한 구간이에요'};
- opts.sort((p,q)=>p.total-q.total);const best=[];for(const o of opts){if(best.some(x=>x.no===o.no))continue;best.push(o);if(best.length===3)break}
+ opts.sort((p,q)=>p.total-q.total);let best=[];for(const o of opts){if(best.some(x=>x.no===o.no))continue;best.push(o);if(best.length===5)break}
  await Promise.all(best.map(o=>tago('ArvlInfoInqireService','getSttnAcctoSpcifyRouteBusArvlPrearngeInfoList',{cityCode:city,nodeId:o.board.id,routeId:o.rid,numOfRows:5}).then(j=>{const x=tItems(j).sort((p,q)=>+p.arrtime-+q.arrtime)[0];if(x)o.arr={sec:+x.arrtime,cnt:x.arrprevstationcnt,at:Date.now()}}).catch(()=>{})));
- best.sort((p,q)=>((p.arr?p.arr.sec/60:30)+p.total)-((q.arr?q.arr.sec/60:30)+q.total));return{opts:best}}
+ best.sort((p,q)=>((p.arr?p.arr.sec/60:60)+p.total)-((q.arr?q.arr.sec/60:60)+q.total));return{opts:best.slice(0,3)}}
 function dirHTML(a,an,b,bn){if(!TAGO_CITY[REGION.id]||(!API_BASE&&!TAGO_KEY))return'';
  const k=[a,b].map(x=>x.map(y=>y.toFixed(4)).join(',')).join('>');
  if(!DIR.res[k]&&!DIR.busy[k]){DIR.busy[k]=1;findDir(a,an,b,bn).then(r=>DIR.res[k]=r).catch(e=>DIR.res[k]={err:String(e.message||e)}).finally(()=>{DIR.busy[k]=0;const el=document.querySelector(`.dirbox[data-k="${k}"]`);if(el){el.innerHTML=dirInner(k,a,an,b,bn);drawK()}})}
@@ -604,7 +606,7 @@ function dirInner(k,a,an,b,bn){const r=DIR.res[k],head=`<p class="lvh"><span cla
  if(r.none)return head+`<p class="lvwait">${esc(r.none)}. 일정의 예시 안내를 따라 주세요.</p>`;
  const o=r.opts[S.dirPick&&S.dirPick[k]||0]||r.opts[0],mi=MAPS.length;MAPS.push({dir:1,a,b,board:o.board,alight:o.alight,path:o.path});
  const arr=o.arr?(()=>{const m=Math.max(0,Math.round((o.arr.sec-(Date.now()-o.arr.at)/1000)/60));return m<1?'곧 도착':m+'분 뒤 도착'})():'지금 운행 정보 없음';
- return head+(r.opts.length>1?`<div class="chips dirpick">${r.opts.map((x,i)=>`<button class="chip${x===o?' on':''}" data-act="dirPick" data-k="${k}" data-i="${i}">${esc(x.no)}번 · ${x.total}분</button>`).join('')}</div>`:'')+
+ return head+(r.opts.length>1?`<div class="chips dirpick">${r.opts.map((x,i)=>`<button class="chip${x===o?' on':''}" data-act="dirPick" data-k="${k}" data-i="${i}">${esc(x.no)}번 · ${x.arr?Math.max(0,Math.round((x.arr.sec-(Date.now()-x.arr.at)/1000)/60))+'분 뒤 도착':'운행 정보 없음'}</button>`).join('')}</div>`:'')+
  `<ol class="dsteps"><li><i class="dw"></i><div><b>${esc(o.board.name)} 정류장까지 걷기</b><span>약 ${o.w1}분 · ${fmtD(o.board.d)}</span></div></li>
  <li><i class="db"></i><div><b><span class="rno">${esc(o.no)}번</span> 타기 <em>${arr}</em></b><span>${esc(o.end)} 방면 · ${o.n}정거장 · 약 ${o.ride}분</span></div></li>
  <li><i class="dw"></i><div><b>${esc(o.alight.name)}에서 내려 걷기</b><span>약 ${o.w2}분 · ${fmtD(o.alight.d)} → ${esc(bn)}</span></div></li></ol>
