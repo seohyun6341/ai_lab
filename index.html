@@ -75,6 +75,18 @@ div.f{margin:0 0 16px}
 .dirbox{background:var(--paper);border:1.5px solid var(--lake);border-radius:14px;padding:12px;margin:0 0 10px}.dirpick{margin:0 0 8px}.dirpick .chip{min-height:36px;padding:4px 12px;font-size:14px}
 .dsteps{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:8px}.dsteps li{display:grid;grid-template-columns:14px 1fr;gap:8px;align-items:start}.dsteps i{width:12px;height:12px;border-radius:50%;margin-top:5px}.dsteps i.dw{border:2px dashed var(--mute)}.dsteps i.db{background:var(--lake);border-radius:3px}
 .dsteps b{display:block;font-size:15px}.dsteps em{font-style:normal;color:var(--coral);font-size:14px;margin-left:4px}.dsteps div>span{display:block;font-size:13.5px;color:var(--mute)}.dsteps .rno{display:inline-block;font-size:14px}.dsum{font-weight:700;margin:0 0 8px;font-size:15px}
+.board{border:2px solid var(--coral);border-radius:18px;padding:14px;margin:0 0 14px}.board b{font-size:18px}.board p{margin:4px 0 8px;color:var(--mute);font-size:15px}.board .btn{margin-top:0}
+.trh2{font-size:19px;margin:20px 0 10px}.trh2 small{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
+ol.trl li.trw{display:block;padding:0;position:relative}ol.trl li.done{opacity:1}ol.trl li .dot::before{display:none}ol.trl li.trw::before{content:"";position:absolute;left:79px;top:24px;bottom:-4px;width:2px;background:var(--line)}ol.trl li.trw:last-child::before,ol.trl li.trw.open::before{display:none}
+.trh{display:grid;grid-template-columns:62px 22px minmax(0,1fr) 18px;gap:0 8px;align-items:start;width:100%;text-align:left;background:none;border:0;padding:6px 0 10px;cursor:pointer;color:inherit;min-height:44px}
+.trh .dot{position:relative;height:22px}.trh .dot i{position:absolute;left:4px;top:5px;width:14px;height:14px;border-radius:50%;background:var(--paper);border:3px solid var(--lake)}
+li.bus .trh .dot i{border-radius:4px;background:var(--lake)}li.walk .trh .dot i,li.free .trh .dot i{width:10px;height:10px;left:6px;top:7px;border-width:2px;border-color:var(--mute)}
+li.now .trh .dot i{border-color:var(--coral);box-shadow:0 0 0 5px var(--coral2)}
+.trh .t{font-size:17px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;line-height:1.35}
+.trh .tt b{display:block;font-size:16px;line-height:1.35}.trh .tt b em{font-style:normal;color:var(--coral);font-size:13px}.trh .tt small{display:block;color:var(--mute);font-size:13.5px}
+.trh .chev{width:10px;height:10px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin-top:6px}.trh[aria-expanded=true] .chev{transform:rotate(-135deg);margin-top:10px}
+li.done .trh{opacity:.45}li.done .trh .tt b{text-decoration:line-through;text-decoration-color:var(--mute)}
+.tbody{padding:0 0 14px 92px;font-size:15px;color:var(--mute)}.tbody .guide{margin-left:-92px}@media(max-width:420px){.tbody{padding-left:20px}.tbody .guide{margin-left:-20px}}
 .guide{border:2px solid var(--lake);border-radius:18px;padding:14px;margin:0 0 12px}
 .gh .gk{display:inline-block;background:var(--lake);color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:1px 9px;margin-bottom:4px}
 .gh b{display:block;font-size:19px;line-height:1.3}.gh p{margin:2px 0 8px;color:var(--mute);font-size:15px}
@@ -445,7 +457,7 @@ function stepHTML(s,now,dl){
  if(s.k==='end')return`<li class="stay${state}"><span class="t">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c"><b>${s.at} 도착</b>${dl==null?'오늘 일정 끝':(dl-s.t>=0?`귀가 기준 ${hm(dl)}까지 ${dl-s.t}분 여유`:`<span class="late">귀가 기준 ${hm(dl)}보다 ${s.t-dl}분 늦어요</span>`)}</span></li>`;
  if(s.k==='free')return`<li class="walk free${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">자유 시간 ${s.min}분 · ${esc(s.at)} 근처 <span class="badge b-ok">${esc(s.why)} 원하는 도착 시각에 맞춰요</span></span></li>`;
  if(s.k==='walk')return`<li class="walk${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">${esc(s.to)}(으)로 이동 · ${s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분${s.taxi&&s.sun?' <span class="badge b-warn">버스가 다니기 전이라 택시로 가요</span>':s.taxi?' <span class="badge b-warn">버스를 오래 기다리지 않게 택시로 가요</span>':''}</span></li>`;
- if(s.k==='bus'){const[g,l]=grade(s.gap);return`<li class="bus${state}"><span class="t">${hm(s.dep)}</span><span class="dot"><i></i></span><span class="c"><b><span class="rno">${s.no}번</span> 버스 · ${esc(s.to)} 방면</b><span class="stops"><span><i class="on">타는 곳</i>${esc(s.fromStop||s.from)}</span><span><i>내리는 곳</i>${esc(s.toStop||s.to)} · ${hm(s.arr)} 도착 (${s.arr-s.dep}분)</span></span><span class="badge ${g}">${l}</span>${S.screen==='trip'&&TAGO_CITY[REGION.id]&&(TAGO_KEY||API_BASE)?`<br><button class="mini" data-act="dirSheet" data-f="${esc(s.from)}" data-t="${esc(s.to)}">실제 버스로 가는 길 보기</button>`:''}</span></li>`}
+ if(s.k==='bus'){const[g,l]=grade(s.gap);return`<li class="bus${state}"><span class="t">${hm(s.dep)}</span><span class="dot"><i></i></span><span class="c"><b><span class="rno">${s.no}번</span> 버스 · ${esc(s.to)} 방면</b><span class="stops"><span><i class="on">타는 곳</i>${esc(s.fromStop||s.from)}</span><span><i>내리는 곳</i>${esc(s.toStop||s.to)} · ${hm(s.arr)} 도착 (${s.arr-s.dep}분)</span></span><span class="badge ${g}">${l}</span></span></li>`}
  const plus=s.leave-s.arr-s.base;
  return`<li class="stay${state}"><span class="t">${hm(s.arr)}</span><span class="dot"><i></i></span><span class="c"><b><button class="plink" data-act="spot" data-id="${s.p.id}">${esc(s.p.name)}</button></b>${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지${s.custom?' <span class="badge b-me">직접 정한 시간</span>':''}${s.win?` <span class="badge b-me">${s.win} 희망</span>`:s.want!=null?` <span class="badge b-me">${hm(s.want)} 도착 희망</span>`:''}${s.sunrise?`<br><span class="badge b-sun">일출 명소 · 해 뜨기 15분 전 도착</span>${s.p.remote&&s.leave-s.arr>45?` <span class="badge b-ok">첫 버스 ${hm(s.leave+5)}까지 근처에서 아침·산책</span>`:''}`:plus>0&&s.p.remote?`<br><span class="badge b-ok">버스 시간에 맞춰 +${plus}분 여유</span>`:''}${(()=>{const z=sunNow();return sees(s,z.set)?`<br><span class="badge b-sun">일몰 ${hm(z.set)} · 노을 보기 좋은 곳</span>`:sees(s,z.rise)?`<br><span class="badge b-sun">일출 ${hm(z.rise)} · 해돋이 보기 좋은 곳</span>`:''})()}${introHTML(s.p)}${s.extras.map(x=>`<span class="extra">+ ${esc(x.name)} ${x.mins}분</span>`).join('')}${S.screen==='pre3'&&s.sunrise?'':S.screen==='pre3'&&S.edit?edCtl(s):S.screen==='pre3'?`<br><button class="mini" data-act="drop" data-id="${s.p.id}">이 장소 빼고 다시 짜기</button>`:''}</span></li>`}
 function routeMap(steps,o={}){const extra={};[S.form.origin,S.trip&&S.trip.origin,S.trip&&S.trip.endOrigin,...(S.multi||[]).flatMap(d=>[d.origin,d.endOrigin])].forEach(x=>{if(x&&x.ll)extra[x.name]=x.ll});
@@ -477,6 +489,14 @@ function routeMap(steps,o={}){const extra={};[S.form.origin,S.trip&&S.trip.origi
   <g transform="translate(${W-22},22)"><path d="M0 -12L5 2L0 -1L-5 2z" fill="var(--ink)"/><text y="14" text-anchor="middle" font-size="10" fill="var(--mute)">N</text></g>
   <g transform="translate(14,${H-14})"><line x1="0" y1="0" x2="${(bar*kmPx).toFixed(1)}" y2="0" stroke="var(--ink)" stroke-width="2"/><text x="0" y="-5" font-size="10" fill="var(--mute)">${bar}km</text></g></svg>
   <figcaption><ol class="mleg">${nodes.map((x,i)=>`<li><b>${i+1}</b>${esc(x.name)}</li>`).join('')}</ol>${KAKAO_JS_KEY?`<small style="display:block;color:var(--coral)">카카오 지도 상태: ${esc(KSTAT)} · ${esc(location.host||'파일로 열림')}</small>`:''}<span>약도 · 실제 거리 비율로 그렸고, 도로를 따른 실제 경로는 아니에요. 진한 선은 버스, 점선은 도보·시내 이동${now!=null?', 주황색은 지금 또는 다음 이동':''}이에요.</span></figcaption></figure>`}
+function stepTitle(s){return s.k==='start'?`${s.at} 출발`:s.k==='end'?`${s.at} 도착`:s.k==='free'?`자유 시간 ${s.min}분`:s.k==='walk'?`${s.to}(으)로 이동`:s.k==='bus'?`${s.no}번 버스 · ${s.to} 방면`:s.p.name}
+function stepMeta(s){return s.k==='walk'?`${s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분`:s.k==='bus'?`${s.fromStop||s.from} 승차 · ${s.arr-s.dep}분`:s.k==='stay'?`${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지`:s.k==='free'?`${s.at} 근처`:''}
+function tripTL(st,now,dl,focus){const T=S.trip;S.rowOpen=S.rowOpen||{};
+ return`<ol class="tl trl">${st.map((s,i)=>{const en=stepEnd(s),t0=s.k==='stay'?s.arr:s.k==='bus'?s.dep:s.t,state=en<=now&&s.k!=='end'?' done':t0<=now&&now<en?' now':'',key=s.k+t0+i,open=S.rowOpen[key]??(i===focus);
+  let body='';if(open){const raw=stepHTML(s,now,dl),c=raw.slice(raw.indexOf('<span class="c">')+16,raw.lastIndexOf('</span></li>'));const bi=c.indexOf('<b>'),be=c.indexOf('</b>',bi);body=bi>=0?c.slice(0,bi)+c.slice(be+4):c;
+   if(i===focus)body=`<div id="guidebox">${guideHTML()}</div>`+body;
+   else if(s.k==='bus'&&!state)body+=dirHTML(llOfName(s.from),s.from,llOfName(s.to),s.to)}
+  return`<li class="trw ${s.k}${state}${open?' open':''}"><button class="trh" data-act="trow" data-k="${key}" data-o="${open?1:0}" aria-expanded="${open}"><span class="t">${hm(t0)}</span><span class="dot"><i></i></span><span class="tt"><b>${s.k==='bus'?`<span class="rno">${esc(s.no)}번</span> `:''}${esc(s.k==='bus'?`버스 · ${s.to} 방면`:stepTitle(s))}${state===' now'?' <em>지금</em>':''}</b>${stepMeta(s)?`<small>${esc(stepMeta(s))}</small>`:''}</span><span class="chev" aria-hidden="true"></span></button>${open?`<div class="tbody">${body}</div>`:''}</li>`}).join('')}</ol>`}
 const tl=(steps,now,dl)=>`<ol class="tl">${steps.map(s=>stepHTML(s,now,dl)).join('')}</ol>`;
 const illoPre=`<svg viewBox="0 0 96 80" aria-hidden="true"><rect x="8" y="10" width="62" height="60" rx="10" fill="var(--lake2)" stroke="var(--lake)" stroke-width="2"/><rect x="8" y="10" width="62" height="16" rx="8" fill="var(--lake)"/><g fill="var(--lake)">${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${16+c*17}" y="${34+r*11}" width="11" height="6" rx="2" opacity="${r===1&&c===1?1:.35}"/>`).join('')).join('')}</g><circle cx="74" cy="56" r="16" fill="var(--coral)"/><path d="M66 56l6 6l10-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const illoDur=`<svg viewBox="0 0 96 80" aria-hidden="true"><path d="M0 60L22 34L36 46L56 22L80 50L96 40V80H0z" fill="var(--lake2)"/><rect x="14" y="40" width="58" height="26" rx="7" fill="var(--lake)"/><rect x="20" y="45" width="12" height="9" rx="2" fill="#fff" opacity=".85"/><rect x="36" y="45" width="12" height="9" rx="2" fill="#fff" opacity=".85"/><rect x="52" y="45" width="14" height="9" rx="2" fill="#fff" opacity=".85"/><circle cx="26" cy="67" r="5" fill="var(--ink)"/><circle cx="60" cy="67" r="5" fill="var(--ink)"/><circle cx="76" cy="20" r="14" fill="var(--paper)" stroke="var(--coral)" stroke-width="3"/><path d="M76 12v8l6 4" stroke="var(--coral)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
@@ -618,7 +638,8 @@ function dirInner(k,a,an,b,bn){const r=DIR.res[k],head=`<p class="lvh"><span cla
  ${KREADY?`<div class="kmap g" data-mi="${mi}" role="img" aria-label="${esc(bn)}까지 버스 경로 지도"></div>`:''}<p class="gfoot">국토교통부 실시간 노선 기준 · 걷는 길은 직선으로 표시돼요.</p>`}
 function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
  const onBus=st.find(s=>s.k==='bus'&&s.dep<=now&&now<s.arr);
- if(onBus)return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${esc(onBus.toStop||onBus.to)}에서 내리세요</b><p>${onBus.no}번 버스 안 · ${hm(onBus.arr)} 도착 예정 (약 ${onBus.arr-now}분)</p></div>${(()=>{const me=(locNow()||{}).ll;return dirHTML(me||llOfName(onBus.from),me?'':onBus.from,llOfName(onBus.to),onBus.to)})()}${guideMap((locNow()||{}).ll,llOfName(onBus.to),onBus.toStop||onBus.to)}</div>`;
+ if(onBus&&!(S.trip.boarded||{})[onBus.key])return'';
+ if(onBus)return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${esc(onBus.toStop||onBus.to)}에서 내리세요</b><p>${onBus.no}번 버스 안 · ${hm(onBus.arr)} 도착 예정 (약 ${onBus.arr-now}분)</p></div>${guideMap((locNow()||{}).ll,llOfName(onBus.to),onBus.toStop||onBus.to)}</div>`;
  const nm=st.find(s=>(s.k==='bus'&&s.dep>=now)||(s.k==='walk'&&s.t+s.min>now));if(!nm)return'';
  const isBus=nm.k==='bus',tg=llOfName(isBus?nm.from:nm.to),label=isBus?(nm.fromStop||nm.from):nm.to,me=(locNow()||{}).ll;
  let how='';
@@ -800,11 +821,12 @@ const screens={
   const big=nx?`<div class="big"><strong>${nx.dep-now}분</strong><span>뒤 다음 버스</span></div><div class="sub"><span class="rno w">${nx.no}번</span> ${hm(nx.dep)} ${esc(nx.fromStop||nx.from)}에서 타서 ${esc(nx.toStop||nx.to)}에서 내려요  · 정류장에 ${hm(nx.dep-5)}까지</div>`:`<div class="big"><strong>${hm(end.t)}</strong><span>춘천역 도착</span></div><div class="sub">남은 버스가 없어요</div>`;
   const al=S.loc.mode!=='real'&&S.loc.mode!=='demo'&&nx&&nx.dep-5-now<=10&&nx.dep-5-now>=0&&!onBus?`<div class="alert">지금 정류장으로 출발하세요 (${nx.dep-5-now}분 남음)</div>`:'';
   const perm=S.loc.mode==='off'?`<div class="perm" id="perm"><b>내 위치를 켜 주세요</b><p>지금 있는 곳을 알아야 정류장까지 걷는 시간과 출발할 시각을 정확히 알려 드려요. 위치는 이 기기 안에서만 쓰고 서버에 저장하지 않아요.</p><div class="row2"><button class="btn" data-act="locAllow">위치 사용 허용</button><button class="btn ghost" data-act="locLater">나중에</button></div></div>`:'';
-  return`${T.saved&&T.saved.multi?`<div class="tabs">${T.saved.days.map((d,i)=>`<button class="${i===T.day?'on':''}" data-act="tripDay" data-i="${i}">${i+1}일차 · ${md(d.date)}</button>`).join('')}</div>`:''}${perm}<div class="status"><div class="where">${where}</div>${big}${al}</div><div id="guidebox">${guideHTML()}</div><div id="locbox">${locHTML()}</div>${sunLine()}
+  return`${T.saved&&T.saved.multi?`<div class="tabs">${T.saved.days.map((d,i)=>`<button class="${i===T.day?'on':''}" data-act="tripDay" data-i="${i}">${i+1}일차 · ${md(d.date)}</button>`).join('')}</div>`:''}${perm}<div class="status"><div class="where">${where}</div>${big}${al}</div>${onBus&&!(T.boarded||{})[onBus.key]?`<div class="board"><b>${esc(onBus.no)}번 버스 타셨나요?</b><p>일정대로라면 ${hm(onBus.dep)}에 ${esc(onBus.fromStop||onBus.from)}에서 타고 지금 ${esc(onBus.to)}(으)로 가는 중이에요.</p><div class="row2"><button class="btn" data-act="boarded" data-k="${esc(onBus.key)}">탔어요</button><button class="btn coral" data-act="missed">아직 못 탔어요</button></div></div>`:''}<div id="locbox">${locHTML()}</div>${sunLine()}
   ${nx?`<button class="miss" data-act="missed">버스를 놓쳤어요!</button>`:''}
   <div class="demo">${T.live?'지금 시각':T.date===today?'시연용 시계':'시연용 시계 (여행 날이 아니에요)'} <b>${hm(now)}</b>${T.live?'':T.date===today?'<button data-act="clockNow">지금 시각으로</button>':''}<button data-act="clock" data-d="-10">−10분</button><button data-act="clock" data-d="10">+10분</button><button data-act="clock" data-d="30">+30분</button><button data-act="nextStep">다음 단계로</button><button class="x" data-act="cancelBus">결행 발생</button>${S.loc.mode==='demo'?`<button data-act="locFar">${S.loc.far?'정류장 쪽으로 돌아오기':'정류장에서 800m 멀어지기'}</button>`:''}</div>
-  ${routeMap(st,{now,me:(locNow()||{}).ll})}
-  ${tl(st,now,T.autoEnd?null:dl)}
+  <h2 class="trh2">오늘 일정 <small>시간을 누르면 자세한 내용과 실시간 정보가 나와요</small></h2>
+  ${tripTL(st,now,T.autoEnd?null:dl,(()=>{const i=st.findIndex(s=>s.k!=='start'&&stepEnd(s)>now);return i<0?st.length-1:i})())}
+  <button class="btn ghost" data-act="showMap">${S.showMap?'전체 경로 지도 접기':'전체 경로 지도 보기'}</button>${S.showMap?routeMap(st,{now,me:(locNow()||{}).ll}):''}
   <p class="foot">정식 버전에서는 휴대폰 시계와 실시간 버스 도착 정보로 자동 갱신됩니다.</p>`}};
 /* 음성 입력: 앱 받아쓰기(dictation) → 없으면 브라우저 음성 인식 */
 let DIC=null,REC=null,micBase='',micTarget=null;
@@ -869,7 +891,7 @@ function build(){S.edit=false;S.edMsg='';S.edLog=[];const rg=regionOf(S.text);if
  if(!plans.length){S.msg='조건에 맞는 일정이 없어요. 귀가 시각을 늦추거나 키워드를 줄여 보세요.';S.screen='pre2';return}
  S.msg='';S.plans=plans;S.tab=Math.min(S.tab,plans.length-1);S.screen='pre3';
  if(/(아침|오전|점심|오후|저녁|먼저|다음|나서|전에|후에|뒤에)/.test(S.text)&&tx.must.length){S.tab=0;edCommand(S.text);S.edLog=[{t:'입력한 순서와 시간대에 맞춰 고쳤어요'}].concat(S.edLog.filter(x=>!/장소를 찾지 못했어요|바꿀 내용/.test(x.t)))}}
-function startTrip(seq,steps,o){S.trip={win:o.win||{},stays:o.stays||{},at:o.at||{},date:o.date||today,steps,deadline:o.deadline,mult:o.mult,tags:o.tags||[],live:(o.date||today)===today,now:(o.date||today)===today?nowMin():steps[0].t,title:o.title,origin:o.origin||ORIGINS[0],endOrigin:o.endOrigin||o.origin||ORIGINS[0]};S.screen='trip';S.sheet=null}
+function startTrip(seq,steps,o){S.rowOpen={};S.showMap=false;S.trip={win:o.win||{},stays:o.stays||{},at:o.at||{},date:o.date||today,steps,deadline:o.deadline,mult:o.mult,tags:o.tags||[],live:(o.date||today)===today,now:(o.date||today)===today?nowMin():steps[0].t,title:o.title,origin:o.origin||ORIGINS[0],endOrigin:o.endOrigin||o.origin||ORIGINS[0]};S.screen='trip';S.sheet=null}
 function diffLines(a,b,dl){const A=stays(a),B=stays(b),out=[];
  A.forEach(s=>{const n=B.find(x=>x.p.id===s.p.id);if(!n)out.push(`빠지는 곳: ${s.p.name}`);else if(n.leave!==s.leave)out.push(`${s.p.name} 출발 ${hm(s.leave)} → ${hm(n.leave)}`)});
  B.forEach(s=>{if(!A.find(x=>x.p.id===s.p.id))out.push(`추가: ${s.p.name} (${hm(s.arr)} 도착)`)});
@@ -944,6 +966,7 @@ function planB(reason){const T=S.trip;acts=[];const b=T.steps.find(s=>s.k==='bus
  openSheet(title,`${esc(here.name)} 기준으로 다시 계산했어요.`,[
   replanCard(nb2?`다음 ${nb2.no}번 버스 ${hm(nb2.dep)} (${w}분 뒤)`:'남은 일정 다시 짜기',[],r,'Plan B로 바꾸기',extra),
   w>=20?card(`기다리는 동안 ${spot.n} · 도보 ${spot.walk}분`,[`실내에서 ${w-2*spot.walk-5}분 쉬다가 ${hm(nb2.dep-5)}까지 정류장으로`],null):'',
+  dirHTML((locNow()||{}).ll||llOfName(b.from),(locNow()||{}).ll?'':b.from,llOfName(b.to),b.to),
   drtCard(T.now)])}
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const act=el.dataset.act;
  if(act==='closeSheet'&&el.classList.contains('scrim')&&e.target!==el)return;
@@ -1000,10 +1023,13 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
    S.sheet=null;break}
   case'closeSheet':S.sheet=null;break;
   case'dirSheet':{const f=el.dataset.f,to=el.dataset.t,me=(locNow()||{}).ll;S.sheet={make:()=>`<h2>${esc(to)}까지 가는 길</h2><p class="lead">${me?'지금 내 위치':esc(f)}에서 출발해요.</p>${dirHTML(me||llOfName(f),me?'':f,llOfName(to),to)}`};break}
+  case'trow':S.rowOpen=S.rowOpen||{};S.rowOpen[el.dataset.k]=el.dataset.o!=='1';break;
+  case'boarded':T.boarded=T.boarded||{};T.boarded[el.dataset.k]=1;break;
+  case'showMap':S.showMap=!S.showMap;break;
   case'dirPick':S.dirPick=S.dirPick||{};S.dirPick[el.dataset.k]=+el.dataset.i;break;
   case'keyReset':TAGO_KEY='';try{localStorage.removeItem('ebeon-tago-key')}catch(x){}LIVE.arr={};LIVE.stops={};break;
   default:return}
- render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
+ render();window.scrollTo&&act!=='apply'&&act!=='closeSheet'&&act!=='say'&&act!=='tag'&&act!=='clock'&&act!=='nextStep'&&act!=='pickOrigin'&&act!=='spot'&&act!=='spotTag'&&act!=='ed'&&act!=='trow'&&act!=='boarded'&&act!=='showMap'&&act!=='dirPick'&&act!=='edit'&&act!=='days'&&act!=='region'&&window.scrollTo(0,0)});
 document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f&&e.target.type!=='checkbox')S.form[f]=e.target.value;if(e.target.id==='kwText')S.text=e.target.value;if(e.target.id==='tripText')S.tripText=e.target.value;if(e.target.id==='edText')S.edText=e.target.value;if(e.target.id==='spotQ'){S.spotQ=e.target.value;const l=$('#spotList');if(l)l.innerHTML=spotList()}if(e.target.id==='fromQ'){S.fromQ=e.target.value;const l=$('#fromList');l.hidden=false;l.innerHTML=originList()}});
 document.addEventListener('focusin',e=>{if(e.target.id==='fromQ'&&!S.fromOpen){S.fromOpen=true;const l=$('#fromList');l.hidden=false;l.innerHTML=originList();e.target.setAttribute('aria-expanded','true')}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.edat){const id=e.target.dataset.edat,v=e.target.value;edApply(p=>{if(v)p.at[id]=tm(v);else delete p.at[id]});render();return}
