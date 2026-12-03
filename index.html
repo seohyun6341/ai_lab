@@ -141,7 +141,8 @@ ol.tl li.walk .dot i{width:10px;height:10px;left:6px;top:7px;border-width:2px;bo
 ol.tl li .c{font-size:15px;color:var(--mute);padding-bottom:2px}
 ol.tl li .c b{display:block;color:var(--ink);font-size:17px}
 ol.tl li.stay .c b{font-size:19px}
-ol.tl li.done{opacity:.45}
+ol.tl li.done{opacity:.4}ol.tl li.done .c b{text-decoration:line-through;text-decoration-color:var(--mute)}
+.pastbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 12px;font-size:14px;color:var(--mute)}.pastbar .seg{margin:0}.pastbar .seg button{padding:6px 14px;min-height:36px;font-size:14px}.hidn{font-size:14px;color:var(--mute);margin:0 0 10px}
 ol.tl li.now .dot i{border-color:var(--coral);box-shadow:0 0 0 5px var(--coral2)}
 ol.tl li.now .c b::after{content:" · 지금";color:var(--coral);font-size:14px}
 .badge{display:inline-block;font-size:13px;border-radius:99px;padding:1px 9px;margin:4px 6px 0 0;white-space:nowrap}
@@ -418,11 +419,14 @@ function drawK(){if(!KREADY)return;const K=kakao.maps;
   if(d.me){bd.extend(L(d.me));new K.CustomOverlay({map,position:L(d.me),yAnchor:.5,content:'<div class="kme"></div>'})}
   if(!(d.guide&&!d.me))map.setBounds(bd,50,50,50,50)})}
 const $=s=>document.querySelector(s),app=$('#app'),dock=$('#dock'),layer=$('#layer');
-const today=new Date().toISOString().slice(0,10);
+const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=localDate();
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const stepEnd=s=>s.k==='stay'?s.leave:s.k==='bus'?s.arr:s.k==='walk'?s.t+s.min:s.t;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let saved=[];try{saved=JSON.parse(localStorage.getItem('osi-trips')||'[]')}catch(e){}
 const persist=()=>{try{localStorage.setItem('osi-trips',JSON.stringify(saved))}catch(e){}};
-const S={listening:null,micMsg:'',micMsgT:'',screen:'home',fromQ:'',fromOpen:false,form:{days:1,stay:'',morning:'09:00',night:'19:00',origin:ORIGINS[0],date:today,start:'10:00',deadline:'17:00',mode:'기차'},tags:[],text:'',plans:[],tab:0,exclude:[],trip:null,sheet:null,tripText:'',msg:'',loc:{mode:'off'}};
+const S={pastMode:(()=>{try{return localStorage.getItem('ebeon-past')||'dim'}catch(e){return'dim'}})(),listening:null,micMsg:'',micMsgT:'',screen:'home',fromQ:'',fromOpen:false,form:{days:1,stay:'',morning:'09:00',night:'19:00',origin:ORIGINS[0],date:today,start:'10:00',deadline:'17:00',mode:'기차'},tags:[],text:'',plans:[],tab:0,exclude:[],trip:null,sheet:null,tripText:'',msg:'',loc:{mode:'off'}};
 const stays=st=>st.filter(s=>s.k==='stay');
 const grade=g=>g==null?['b-bad','오늘 마지막 버스']:g<=45?['b-ok','놓쳐도 '+g+'분 뒤 다음 버스']:g<=90?['b-warn','놓치면 '+g+'분 대기']:['b-bad','놓치면 '+g+'분 대기 · 꼭 타세요'];
 function stepHTML(s,now,dl){
@@ -711,7 +715,7 @@ const screens={
   <button class="btn coral" data-act="openSaved" data-i="0">지금 여행 중 화면 미리 보기</button><button class="btn ghost" data-act="go" data-to="home">처음으로</button>`},
  quick(){return`${regionSeg()}<h1>지금 어디에 계세요?</h1><p class="lead">지금 있는 곳에서 출발해 귀가 시각까지 이곳으로 돌아오는 일정을 바로 짜 드려요.</p>
   ${originPicker('지금 있는 곳')}
-  <div class="row2"><label class="f">지금 시각(시연)<input type="time" data-f="qnow" value="${S.form.qnow||'11:00'}" step="600"></label><label class="f">귀가 기준 시각<input type="time" data-f="deadline" value="${S.form.deadline}" step="600"></label></div>
+  <div class="row2"><label class="f">지금 시각(시연)<input type="time" data-f="qnow" value="${S.form.qnow||hm(Math.floor(nowMin()/10)*10)}" step="600"></label><label class="f">귀가 기준 시각<input type="time" data-f="deadline" value="${S.form.deadline}" step="600"></label></div>
   ${Object.entries(kwFor()).map(([g,a])=>`<div class="grp"><h3>${g}</h3><div class="chips">${a.map(k=>`<button class="chip${S.tags.includes(k)?' on':''}" data-act="tag" data-k="${k}">${k}</button>`).join('')}</div></div>`).join('')}
   ${S.msg?`<p class="alert">${esc(S.msg)}</p>`:''}<button class="btn coral" data-act="quickGo">지금부터 일정 받기</button>`},
  trip(){const T=S.trip,now=T.now,st=T.steps,dl=T.deadline;
@@ -723,9 +727,11 @@ const screens={
   const perm=S.loc.mode==='off'?`<div class="perm" id="perm"><b>내 위치를 켜 주세요</b><p>지금 있는 곳을 알아야 정류장까지 걷는 시간과 출발할 시각을 정확히 알려 드려요. 위치는 이 기기 안에서만 쓰고 서버에 저장하지 않아요.</p><div class="row2"><button class="btn" data-act="locAllow">위치 사용 허용</button><button class="btn ghost" data-act="locLater">나중에</button></div></div>`:'';
   return`${T.saved&&T.saved.multi?`<div class="tabs">${T.saved.days.map((d,i)=>`<button class="${i===T.day?'on':''}" data-act="tripDay" data-i="${i}">${i+1}일차 · ${md(d.date)}</button>`).join('')}</div>`:''}${perm}<div class="status"><div class="where">${where}</div>${big}${al}</div><div id="guidebox">${guideHTML()}</div><div id="locbox">${locHTML()}</div>${sunLine()}
   ${nx?`<button class="miss" data-act="missed">버스를 놓쳤어요!</button>`:''}
-  <div class="demo">시연용 시계 <b>${hm(now)}</b><button data-act="clock" data-d="-10">−10분</button><button data-act="clock" data-d="10">+10분</button><button data-act="clock" data-d="30">+30분</button><button data-act="nextStep">다음 단계로</button><button class="x" data-act="cancelBus">결행 발생</button>${S.loc.mode==='demo'?`<button data-act="locFar">${S.loc.far?'정류장 쪽으로 돌아오기':'정류장에서 800m 멀어지기'}</button>`:''}</div>
-  ${routeMap(st,{now,me:(locNow()||{}).ll})}
-  ${tl(st,now,T.autoEnd?null:dl)}
+  <div class="demo">${T.live?'지금 시각':T.date===today?'시연용 시계':'시연용 시계 (여행 날이 아니에요)'} <b>${hm(now)}</b>${T.live?'':T.date===today?'<button data-act="clockNow">지금 시각으로</button>':''}<button data-act="clock" data-d="-10">−10분</button><button data-act="clock" data-d="10">+10분</button><button data-act="clock" data-d="30">+30분</button><button data-act="nextStep">다음 단계로</button><button class="x" data-act="cancelBus">결행 발생</button>${S.loc.mode==='demo'?`<button data-act="locFar">${S.loc.far?'정류장 쪽으로 돌아오기':'정류장에서 800m 멀어지기'}</button>`:''}</div>
+  ${(()=>{const hide=S.pastMode==='hide',vis=hide?st.filter(s=>s.k==='end'||stepEnd(s)>now):st,gone=st.length-vis.length;
+   return`<div class="pastbar">지난 일정<div class="seg" role="radiogroup" aria-label="지난 일정 보기">${[['dim','흐리게'],['hide','숨기기']].map(([k,l])=>`<button role="radio" aria-checked="${S.pastMode===k}" class="${S.pastMode===k?'on':''}" data-act="pastMode" data-m="${k}">${l}</button>`).join('')}</div></div>
+  ${routeMap(vis.length>1?vis:st,{now,me:(locNow()||{}).ll})}${hide&&gone?`<p class="hidn">지난 일정 ${gone}개를 숨겼어요 · <button class="mini" data-act="pastMode" data-m="dim">다시 보기</button></p>`:''}
+  ${tl(vis,now,T.autoEnd?null:dl)}`})()}
   <p class="foot">정식 버전에서는 휴대폰 시계와 실시간 버스 도착 정보로 자동 갱신됩니다.</p>`}};
 /* 음성 입력: 앱 받아쓰기(dictation) → 없으면 브라우저 음성 인식 */
 let DIC=null,REC=null,micBase='',micTarget=null;
@@ -790,7 +796,7 @@ function build(){S.edit=false;S.edMsg='';S.edLog=[];const rg=regionOf(S.text);if
  if(!plans.length){S.msg='조건에 맞는 일정이 없어요. 귀가 시각을 늦추거나 키워드를 줄여 보세요.';S.screen='pre2';return}
  S.msg='';S.plans=plans;S.tab=Math.min(S.tab,plans.length-1);S.screen='pre3';
  if(/(아침|오전|점심|오후|저녁|먼저|다음|나서|전에|후에|뒤에)/.test(S.text)&&tx.must.length){S.tab=0;edCommand(S.text);S.edLog=[{t:'입력한 순서와 시간대에 맞춰 고쳤어요'}].concat(S.edLog.filter(x=>!/장소를 찾지 못했어요|바꿀 내용/.test(x.t)))}}
-function startTrip(seq,steps,o){S.trip={win:o.win||{},stays:o.stays||{},at:o.at||{},date:o.date||today,steps,deadline:o.deadline,mult:o.mult,tags:o.tags||[],now:steps[0].t,title:o.title,origin:o.origin||ORIGINS[0],endOrigin:o.endOrigin||o.origin||ORIGINS[0]};S.screen='trip';S.sheet=null}
+function startTrip(seq,steps,o){S.trip={win:o.win||{},stays:o.stays||{},at:o.at||{},date:o.date||today,steps,deadline:o.deadline,mult:o.mult,tags:o.tags||[],live:(o.date||today)===today,now:(o.date||today)===today?nowMin():steps[0].t,title:o.title,origin:o.origin||ORIGINS[0],endOrigin:o.endOrigin||o.origin||ORIGINS[0]};S.screen='trip';S.sheet=null}
 function diffLines(a,b,dl){const A=stays(a),B=stays(b),out=[];
  A.forEach(s=>{const n=B.find(x=>x.p.id===s.p.id);if(!n)out.push(`빠지는 곳: ${s.p.name}`);else if(n.leave!==s.leave)out.push(`${s.p.name} 출발 ${hm(s.leave)} → ${hm(n.leave)}`)});
  B.forEach(s=>{if(!A.find(x=>x.p.id===s.p.id))out.push(`추가: ${s.p.name} (${hm(s.arr)} 도착)`)});
@@ -906,11 +912,13 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'tripDay':openTrip(S.trip.saved,+el.dataset.i);break;
   case'delSaved':saved.splice(+el.dataset.i,1);persist();break;
   case'tripEntry':{const td=saved.findIndex(t=>t.date===today||(t.days&&t.days.some(d=>d.date===today)));if(td>=0){openTrip(saved[td])}else{S.screen='quick';S.msg=''}break}
-  case'quickGo':{const st=tm(S.form.qnow||'11:00'),plans=makePlans({sun:sunTimes(S.form.date,HUB.ll),start:st,deadline:tm(S.form.deadline),tags:S.tags,must:[],origin:S.form.origin});
+  case'quickGo':{const st=S.form.qnow?tm(S.form.qnow):nowMin(),plans=makePlans({sun:sunTimes(S.form.date,HUB.ll),start:st,deadline:tm(S.form.deadline),tags:S.tags,must:[],origin:S.form.origin});
    if(!plans.length){S.msg='지금부터 귀가 시각까지는 다녀올 곳이 없어요. 귀가 시각을 늦춰 보세요.';break}
-   startTrip(plans[0].seq,plans[0].steps,{deadline:tm(S.form.deadline),mult:plans[0].mult,tags:S.tags,title:S.form.origin.name+'에서 지금부터',origin:S.form.origin});break}
-  case'clock':T.now=Math.max(T.steps[0].t-30,T.now+ +el.dataset.d);break;
-  case'nextStep':{const n=T.steps.map(s=>s.k==='stay'?s.arr:s.k==='bus'?s.dep:s.t).find(t=>t>T.now);if(n!=null)T.now=n;break}
+   startTrip(plans[0].seq,plans[0].steps,{deadline:tm(S.form.deadline),mult:plans[0].mult,tags:S.tags,title:S.form.origin.name+'에서 지금부터',origin:S.form.origin});if(S.form.qnow&&st!==nowMin()){S.trip.live=false;S.trip.now=st}break}
+  case'clock':T.live=false;T.now=Math.max(T.steps[0].t-30,T.now+ +el.dataset.d);break;
+  case'clockNow':T.live=true;T.now=nowMin();break;
+  case'pastMode':S.pastMode=el.dataset.m;try{localStorage.setItem('ebeon-past',S.pastMode)}catch(x){}break;
+  case'nextStep':{T.live=false;const n=T.steps.map(s=>s.k==='stay'?s.arr:s.k==='bus'?s.dep:s.t).find(t=>t>T.now);if(n!=null)T.now=n;break}
   case'missed':planB('missed');break;
   case'cancelBus':planB('cancel');break;
   case'say':tripSay(el.dataset.k);break;
@@ -932,6 +940,7 @@ document.addEventListener('submit',e=>{if(e.target.id==='keyForm'){e.preventDefa
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet){S.sheet=null;render()}if(e.key==='Enter'&&e.target.id==='fromQ'){e.preventDefault();const r=searchOrigins(S.fromQ);if(r.length){S.form.origin=r[0];S.fromQ='';S.fromOpen=false;render()}}
  if(e.key==='Enter'&&e.target.id==='kwText'){e.preventDefault();S.exclude=[];S.tab=0;build();render()}});
 render();
+setInterval(()=>{const T=S.trip,a=document.activeElement;if(S.screen==='trip'&&T&&T.live&&!S.sheet&&!(a&&/INPUT|TEXTAREA/.test(a.tagName))){const n=nowMin();if(n!==T.now){T.now=n;render()}}},20000);
 setInterval(()=>{if((API_BASE||TAGO_KEY)&&S.screen==='trip'){const g=document.getElementById('guidebox');if(g){g.innerHTML=guideHTML();drawK()}}},30000);
 }
 </script>
