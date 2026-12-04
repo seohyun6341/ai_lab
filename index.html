@@ -523,18 +523,18 @@ let KERR=false;
 function kDone(q){if((S.fromQ||'').trim()===q){const l=document.getElementById('fromList');if(l)l.innerHTML=originList()}}
 function osmSearch(q){const c=new AbortController();setTimeout(()=>c.abort(),9000);
  return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&accept-language=ko&limit=6&q='+encodeURIComponent(q),{signal:c.signal}).then(r=>r.json()).then(a=>a.map(x=>{const p=String(x.display_name).split(',').map(s=>s.trim()).filter(s=>s&&s!=='대한민국'&&!/^\d{5}$/.test(s)&&!/\d+통$/.test(s));return{name:p[0]||q,addr:p.slice(1).reverse().slice(0,3).join(' '),ll:[+x.lat,+x.lon]}}))}
-function kSearch(q){q=(q||'').trim();if(q.length<2||KRES[q])return;clearTimeout(KT);
+function kSearch(q){q=(q||'').trim();if(KRES[q]&&KRES[q].err&&Date.now()-KRES[q].at>3000)delete KRES[q];if(KERR&&Date.now()-KERR>60000)KERR=false;if(q.length<2||KRES[q])return;clearTimeout(KT);
  KT=setTimeout(()=>{if(KRES[q])return;KRES[q]={busy:1,list:[]};kDone(q);
-  const fb=()=>osmSearch(q).then(list=>{KRES[q]={list}}).catch(()=>{KRES[q]={list:[],err:1}}).finally(()=>kDone(q));
+  const fb=()=>osmSearch(q).then(list=>{KRES[q]={list}}).catch(()=>{KRES[q]={list:[],err:1,at:Date.now()}}).finally(()=>kDone(q));
   if(KERR||!(window.kakao&&kakao.maps&&kakao.maps.services)){fb();return}
   try{new kakao.maps.services.Places().keywordSearch(q,(data,status)=>{if(status===kakao.maps.services.Status.OK){KRES[q]={list:data.slice(0,6).map(d=>({name:d.place_name,addr:d.road_address_name||d.address_name,ll:[+d.y,+d.x]}))};kDone(q)}
-   else if(status===kakao.maps.services.Status.ZERO_RESULT){fb()}else{KERR=true;fb()}},{size:6})}catch(e){KERR=true;fb()}},450)}
+   else if(status===kakao.maps.services.Status.ZERO_RESULT){fb()}else{KERR=Date.now();fb()}},{size:6})}catch(e){KERR=Date.now();fb()}},450)}
 function originFromLL(ll,name,addr){const d=distM(ll,HUB.ll);
  if(d<15000)return{name,ll,kind:addr?'직접 고른 곳 · '+addr.split(' ').slice(0,3).join(' '):'직접 고른 곳',min:Math.max(5,Math.round(d/300/5)*5),me:ll,pname:name,al:[]};
  const o=extFromMe(ll);o.name=name;o.ext.from=name;o.pname=name;o.kind='직접 고른 곳에서';return o}
 function kResHTML(){const q=(S.fromQ||'').trim();if(q.length<2)return'';const r=KRES[q];
  if(!r||r.busy)return'<p class="hint" style="padding:6px 12px">주소·장소 찾는 중…</p>';
- return r.list.length?`<p class="optg">주소·장소 검색${KERR||!(window.kakao&&kakao.maps&&kakao.maps.services)?' (OpenStreetMap)':' (카카오)'}</p>`+r.list.map((x,i)=>`<button type="button" class="opt" data-act="pickPlace" data-q="${esc(q)}" data-i="${i}" role="option"><b>${esc(x.name)}</b><small>${esc(x.addr)}${distM(x.ll,HUB.ll)>15000?` · ${esc(REGION.name)}까지 기차·버스로 이동`:''}</small></button>`).join(''):`<p class="hint" style="padding:6px 12px">${r.err?'주소 검색에 연결하지 못했어요. 잠시 후 다시 입력해 주세요.':'검색된 주소·장소가 없어요. 동 이름이나 역 이름으로 찾아보세요.'}</p>`}
+ return r.list.length?`<p class="optg">주소·장소 검색${KERR||!(window.kakao&&kakao.maps&&kakao.maps.services)?' (OpenStreetMap)':' (카카오)'}</p>`+r.list.map((x,i)=>`<button type="button" class="opt" data-act="pickPlace" data-q="${esc(q)}" data-i="${i}" role="option"><b>${esc(x.name)}</b><small>${esc(x.addr)}${distM(x.ll,HUB.ll)>15000?` · ${esc(REGION.name)}까지 기차·버스로 이동`:''}</small></button>`).join(''):`<p class="hint" style="padding:6px 12px">${r.err?'주소 검색에 연결하지 못했어요. <button class="mini" data-act="fromRetry">다시 검색</button>':'검색된 주소·장소가 없어요. 동 이름이나 역 이름으로 찾아보세요.'}</p>`}
 const originList=()=>{const q=(S.fromQ||'').trim(),r=searchOrigins(S.fromQ);kSearch(q);
  const loc=r.map(o=>`<button type="button" class="opt${o.name===S.form.origin.name?' on':''}" data-act="pickOrigin" data-n="${esc(o.name)}" role="option"><b>${esc(o.name)}</b><small>${o.kind}${o.min?` · 환승 지점(${HUB.name})까지 ${o.ext?'약 ':''}${o.min}분`:' · 버스 환승 지점'}</small></button>`).join('');
  return (loc?(q?'<p class="optg">앱에 등록된 곳</p>':'')+loc:'')+kResHTML()||`<p class="hint" style="padding:10px 12px">'${esc(S.fromQ)}'에 맞는 곳이 없어요.</p>`};
@@ -1103,6 +1103,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'region':{S.spotTag='';const po=S.form.origin;setRegion(el.dataset.r);S.form.stay='';S.form.origin=po&&po.me?(po.pname?originFromLL(po.me,po.pname):(distM(po.me,HUB.ll)<15000?ORIGINS[0]:extFromMe(po.me))):ORIGINS[0];S.exclude=[];S.fromQ='';S.fromOpen=false;const ok=new Set(Object.values(kwFor()).flat());S.tags=S.tags.filter(k=>ok.has(k));break}
   case'pickPlace':{const x=(KRES[el.dataset.q]||{list:[]}).list[+el.dataset.i];if(!x)break;const o=originFromLL(x.ll,x.name,x.addr);S.form.origin=o;S.fromQ='';S.fromOpen=false;S.exclude=[];
    if(o.ext){S.form.mode=o.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(S.screen!=='quick'&&tm(S.form.start)>tm('08:00'))S.form.start='08:00';S.locMsg=`${x.name}에서 출발 · ${REGION.name}까지 약 ${Math.floor(o.min/60)}시간${o.min%60?' '+o.min%60+'분':''} (${o.ext.via}, 예상)`}else S.locMsg=`${x.name}에서 출발 · ${HUB.name}까지 약 ${o.min}분`;break}
+  case'fromRetry':{const l=document.getElementById('fromList');delete KRES[(S.fromQ||'').trim()];KERR=false;kSearch(S.fromQ);if(l)l.innerHTML=originList();return}
   case'pickOrigin':S.locMsg='';S.form.origin=originByName(el.dataset.n);if(S.form.origin.ext){S.form.mode=S.form.origin.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(tm(S.form.start)>tm('09:00'))S.form.start='08:00'}S.fromQ='';S.fromOpen=false;S.exclude=[];break;
   case'build':S.exclude=[];S.tab=0;build();break;
   case'tab':S.tab=+el.dataset.i;break;
