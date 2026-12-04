@@ -847,7 +847,7 @@ const screens={
   <p class="foot">버스 시간표·노선 번호와 근처 가게 이름은 화면 시연용 예시입니다. 정식 버전은 국토교통부 TAGO 버스 정보와 지자체 시간표를 연결합니다.</p>`},
  spots(){const f=S.spotTag||'';const tags=[...new Set(P.flatMap(p=>p.tags))];
   return`${regionSeg()}<h1>${REGION.name} 여행지 둘러보기</h1><p class="lead">버스로 갈 수 있는 곳만 모았어요. 마음에 드는 곳을 골라 바로 일정을 짤 수 있어요.</p>
-  <div class="spq"><label class="fl" for="spotQ">직접 찾아보기</label><input id="spotQ" class="search" type="search" value="${esc(S.spotQ||'')}" placeholder="${REGION.id==='gn'?'예: 바다 보면서 커피, 순두부, 비 오는 날':'예: 호수 보면서 걷기, 닭갈비, 비 오는 날'}" autocomplete="off"><p class="hint">장소 이름, 하고 싶은 것, 먹고 싶은 것을 써 보세요. 초성(ㅅㅇㄱ)도 돼요.</p></div>
+  <div class="spq"><label class="fl" for="spotQ">직접 찾아보기</label><input id="spotQ" class="search" type="search" value="${esc(S.spotQ||'')}" placeholder="${REGION.dyn?'예: 바다, 맛집, 걷기 좋은 곳':REGION.id==='gn'?'예: 바다 보면서 커피, 순두부, 비 오는 날':'예: 호수 보면서 걷기, 닭갈비, 비 오는 날'}" autocomplete="off"><p class="hint">장소 이름, 하고 싶은 것, 먹고 싶은 것을 써 보세요. 초성(ㅅㅇㄱ)도 돼요.</p></div>
   <div class="chips spf"><button class="chip${!f?' on':''}" data-act="spotTag" data-k="">전체</button>${tags.map(k=>`<button class="chip${f===k?' on':''}" data-act="spotTag" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>
   <div id="spotList">${spotList()}</div><p class="foot">${REGION.dyn?'관광지 정보·사진: 한국관광공사 TourAPI. ':''}버스 노선 번호와 걸리는 시간은 시연용 예시예요. 운영 시간과 요금은 방문 전에 각 시설에서 확인해 주세요.</p>`},
  pre1(){const f=S.form;return`${regionSeg()}<h1>언제, 어디서 출발하세요?</h1><p class="lead">출발한 곳으로 귀가 시각까지 꼭 돌아오게 짜 드려요.</p>
