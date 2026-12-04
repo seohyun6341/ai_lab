@@ -79,6 +79,8 @@ div.f{margin:0 0 16px}
 .spimg{display:block;width:100%;height:150px;object-fit:cover;border-radius:12px;margin:0 0 10px;background:var(--lake2)}
 .optg{margin:8px 12px 2px;font-size:12.5px;color:var(--mute);font-weight:700}
 .extpick{margin:10px 0 4px}.extpick summary{cursor:pointer;font-weight:600;color:var(--lake);padding:8px 0}.extpick .chips{margin:6px 0}
+.bookc{margin:10px 0 4px;padding:12px;border:1.5px solid var(--lake);border-radius:14px;background:var(--paper);color:var(--ink);font-size:14.5px}.bookc>b{display:block;font-size:15.5px;margin-bottom:6px}
+.bookc dl{display:grid;grid-template-columns:3.2em 1fr;gap:3px 8px;margin:0 0 10px}.bookc dt{color:var(--mute)}.bookc dd{margin:0;font-weight:600}.bookbtn{display:flex;flex-wrap:wrap;gap:8px}.bookbtn .btn{flex:1 1 140px;margin:0;text-align:center;text-decoration:none;min-height:44px;display:flex;align-items:center;justify-content:center}
 .board{border:2px solid var(--coral);border-radius:18px;padding:14px;margin:0 0 14px}.board b{font-size:18px}.board p{margin:4px 0 8px;color:var(--mute);font-size:15px}.board .btn{margin-top:0}
 .trh2{font-size:19px;margin:20px 0 10px}.trh2 small{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
 ol.trl li.trw{display:block;padding:0;position:relative}ol.trl li.done{opacity:1}ol.trl li .dot::before{display:none}ol.trl li.trw::before{content:"";position:absolute;left:79px;top:24px;bottom:-4px;width:2px;background:var(--line)}ol.trl li.trw:last-child::before,ol.trl li.trw.open::before{display:none}
@@ -283,7 +285,7 @@ const REG={
 /* 다른 지역에서 출발: 기차·시외버스로 환승 지점까지 오는 시간(예상, 환승·대기 포함) */
 const EXT={cc:[['서울 청량리역','ITX-청춘',75,'기차',[37.5803,127.047]],['서울 용산역','ITX-청춘',95,'기차',[37.5298,126.9648]],['서울 상봉역','경춘선 전철',90,'기차',[37.5965,127.0857]],['동서울터미널','시외버스',95,'시외·고속버스',[37.5345,127.0947]],['서울 잠실역','시외버스',100,'시외·고속버스',[37.5133,127.1001]],['인천','전철+ITX-청춘',150,'기차',[37.4563,126.7052]],['원주','시외버스',90,'시외·고속버스',[37.3446,127.9295]],['강릉','시외버스',165,'시외·고속버스',[37.7647,128.8781]]],
  gn:[['서울역','KTX-이음',120,'기차',[37.5547,126.9707]],['서울 청량리역','KTX-이음',105,'기차',[37.5803,127.047]],['서울 상봉역','KTX-이음',100,'기차',[37.5965,127.0857]],['동서울터미널','시외버스',170,'시외·고속버스',[37.5345,127.0947]],['서울 고속버스터미널','고속버스',170,'시외·고속버스',[37.5045,127.0049]],['원주역','KTX-이음',60,'기차',[37.318,127.8888]],['평창역','KTX-이음',35,'기차',[37.5641,128.4249]],['춘천','시외버스',165,'시외·고속버스',[37.8633,127.7232]]]};
-Object.entries(EXT).forEach(([id,a])=>a.forEach(([n,via,min,mode,ll])=>REG[id].origins.push({name:`${n} (${via})`,ll:REG[id].hub.ll,kind:'다른 지역에서',min,ext:{from:n,via,mode,st:ll},al:[n.replace(/^서울 /,''),'서울',via]})));
+Object.entries(EXT).forEach(([id,a])=>a.forEach(([n,via,min,mode,ll])=>REG[id].origins.push({name:`${n} (${via})`,ll:REG[id].hub.ll,kind:'다른 지역에서',min,ext:{from:n,via,mode,st:ll,stn:n,acc:0},al:[n.replace(/^서울 /,''),'서울',via]})));
 let REGION,P,ORIGINS,HUB;
 /* 일출·일몰 계산 (천문 공식, 해발 0m 기준, 발표값과 1~2분 오차) */
 function sunTimes(dateStr,ll){const rad=Math.PI/180,dayMs=864e5,J1970=2440588,J2000=2451545,e=rad*23.4397,J0=.0009,lat=ll[0],lng=ll[1];
@@ -343,7 +345,7 @@ function sim(seq,o){SIMFAIL=null;const AT=o.at||{},ST=o.stays||{},WIN=o.win||{};
   steps.push({k:'walk',taxi:sr.mode==='taxi',sun:1,from:org.name,to:sp.name,t:sr.start,min:sr.min,fromHub:false});
   steps.push({k:'stay',p:sp,arr:sr.arr,leave:sr.leave,base:sr.leave-sr.arr,sunrise:1,extras:[]});t=sr.leave;loc=sp.id;
   if(sr.back){steps.push({k:'walk',taxi:true,from:sp.name,to:HUB.name,t,min:sr.back,fromHub:false});t+=sr.back;loc='hub'}}
- else if(o.start){steps.push({k:'start',t,at:org.ext?org.ext.from:org.name});if(org.min){steps.push({k:'walk',from:org.name,to:HUB.name,t,min:org.min,fromHub:false,origin:true,via:org.ext&&org.ext.via});t+=org.min}}
+ else if(o.start){steps.push({k:'start',t,at:org.ext?org.ext.from:org.name});if(org.min){steps.push({k:'walk',from:org.name,to:HUB.name,t,min:org.min,fromHub:false,origin:true,via:org.ext&&org.ext.via,bk:org.ext?{...org.ext,dir:'out'}:null});t+=org.min}}
  if(o.cur){const p=byId(loc);let leave;
   if(p.remote){const d=nb(p,'ret',t+5);if(d==null)return null;leave=d-5}else leave=Math.max(t,o.cur.arr);
   steps.push({k:'stay',p,arr:o.cur.arr,leave,base:o.cur.base,extras:(o.cur.extras||[]).slice()});t=leave}
@@ -363,7 +365,7 @@ function sim(seq,o){SIMFAIL=null;const AT=o.at||{},ST=o.stays||{},WIN=o.win||{};
   if(p.remote){const d=nb(p,'ret',t+base+5);if(d==null){SIMFAIL=p.id;return null}leave=d-5;wait+=Math.max(0,leave-t-base-30)}
   steps.push({k:'stay',p,arr:t,leave,base,custom:ST[id]!=null,want,win:WIN[id]?WIN[id].label:null,extras:[]});t=leave;loc=p.id}
  if(!toHub())return null;
- if(endOrg.min){steps.push({k:'walk',from:HUB.name,to:endOrg.ext?endOrg.ext.from:endOrg.name,t,min:endOrg.min,fromHub:true,home:true,via:endOrg.ext&&(endOrg.ext.viaBack||endOrg.ext.via)});t+=endOrg.min}
+ if(endOrg.min){steps.push({k:'walk',from:HUB.name,to:endOrg.ext?endOrg.ext.from:endOrg.name,t,min:endOrg.min,fromHub:true,home:true,via:endOrg.ext&&(endOrg.ext.viaBack||endOrg.ext.via),bk:endOrg.ext?{...endOrg.ext,dir:'back'}:null});t+=endOrg.min}
  steps.push({k:'end',t,at:endOrg.ext?endOrg.ext.from:endOrg.name});
  return{steps,end:t,wait,ok:t<=o.deadline-10}}
 function fitSim(seq,o){for(let k=seq.length;k>=0;k--){const r=sim(seq.slice(0,k),o);if(r&&r.ok)return Object.assign(r,{dropped:seq.slice(k)})}return null}
@@ -461,6 +463,18 @@ const persist=()=>{try{localStorage.setItem('osi-trips',JSON.stringify(saved))}c
 const S={listening:null,micMsg:'',micMsgT:'',screen:'home',fromQ:'',fromOpen:false,form:{days:1,stay:'',morning:'09:00',night:'19:00',origin:ORIGINS[0],date:today,start:'10:00',deadline:'17:00',mode:'기차'},tags:[],text:'',plans:[],tab:0,exclude:[],trip:null,sheet:null,tripText:'',msg:'',loc:{mode:'off'}};
 const stays=st=>st.filter(s=>s.k==='stay');
 const grade=g=>g==null?['b-bad','오늘 마지막 버스']:g<=45?['b-ok','놓쳐도 '+g+'분 뒤 다음 버스']:g<=90?['b-warn','놓치면 '+g+'분 대기']:['b-bad','놓치면 '+g+'분 대기 · 꼭 타세요'];
+const BOOK={train:['코레일에서 예매하기','https://www.letskorail.com/','코레일톡 앱에서도 예매할 수 있어요.'],kobus:['고속버스 예매하기','https://www.kobus.co.kr/','고속버스 티머니 앱에서도 예매할 수 있어요.'],txbus:['시외버스 예매하기','https://txbus.t-money.co.kr/','티머니GO 앱에서도 예매할 수 있어요. 일부 터미널은 버스타고(busterminal.or.kr)에서 예매해요.']};
+const DOW='일월화수목금토';
+function bookCard(s){const b=s.bk;if(!b)return'';const v=b.short||b.via||'',kind=/KTX|ITX/.test(v)?'train':/전철/.test(v)?'metro':/고속버스/.test(v)?'kobus':/시외버스/.test(v)?'txbus':'any';
+ const tn=n=>!n?'가까운 역·터미널':n==='서울역'?'서울':n==='인천'?'용산':n==='서울 고속버스터미널'?'서울경부(고속버스터미널)':n.replace(/^서울 /,'').replace(/(역|터미널)$/,'');
+ const here=REGION.dyn?REGION.name:REGION.id==='gn'?'강릉':'춘천',from=b.dir==='out'?tn(b.stn):here,to=b.dir==='out'?here:tn(b.stn),acc=b.acc||0;
+ const dep=b.dir==='out'?s.t+acc:s.t,arr=b.dir==='out'?s.t+s.min:s.t+s.min-acc,d=b.date||(S.trip&&S.trip.date)||S.form.date,dd=new Date(d+'T00:00:00');
+ const dl=`${+d.slice(5,7)}/${+d.slice(8)}(${DOW[dd.getDay()]})`,txt=`${from} → ${to} · ${v||'기차·버스'} · ${dl} · ${hm(dep)} 이후 출발 · ${hm(arr)} 전 도착`;
+ if(kind==='metro')return`<div class="bookc"><b>${b.dir==='out'?'가는 차편':'돌아오는 차편'} · 예매 없이 타요</b><p>${esc(from)} → ${esc(to)} 경춘선 전철은 교통카드로 바로 타요. ${hm(dep)} 이후 출발하는 열차를 타면 ${hm(arr)} 전에 도착해요.</p></div>`;
+ const links=kind==='any'?[BOOK.train,BOOK.txbus]:[BOOK[kind]];
+ return`<div class="bookc"><b>${b.dir==='out'?'가는 차편':'돌아오는 차편'} 예매 정보</b><dl><dt>구간</dt><dd>${esc(from)} → ${esc(to)}${v?` · ${esc(v)}`:''}</dd><dt>날짜</dt><dd>${dl}</dd><dt>시간</dt><dd>${hm(dep)} 이후 출발 · ${hm(arr)} 전 도착</dd><dt>인원</dt><dd>예매 화면에서 선택</dd></dl>
+ <div class="bookbtn"><button type="button" class="btn ghost" data-act="copyBook" data-txt="${esc(txt)}">예매 정보 복사</button>${links.map(l=>`<a class="btn" href="${l[1]}" target="_blank" rel="noopener">${l[0]}</a>`).join('')}</div>
+ <p class="hint">${links.map(l=>l[2]).join(' ')} 예매와 결제는 공식 사이트에서 하고, 우리 앱은 결제 정보를 받지 않아요. 시간은 예상이라 실제 시간표에서 골라 주세요.</p></div>`}
 function stepHTML(s,now,dl){
  let cls=s.k,state='';
  if(now!=null){const en=s.k==='stay'?s.leave:s.k==='bus'?s.arr:s.k==='walk'?s.t+s.min:s.t,st=s.k==='stay'?s.arr:s.k==='bus'?s.dep:s.t;
@@ -468,7 +482,7 @@ function stepHTML(s,now,dl){
  if(s.k==='start')return`<li class="stay${state}"><span class="t">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c"><b>${s.at} 출발</b></span></li>`;
  if(s.k==='end')return`<li class="stay${state}"><span class="t">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c"><b>${s.at} 도착</b>${dl==null?'오늘 일정 끝':(dl-s.t>=0?`귀가 기준 ${hm(dl)}까지 ${dl-s.t}분 여유`:`<span class="late">귀가 기준 ${hm(dl)}보다 ${s.t-dl}분 늦어요</span>`)}</span></li>`;
  if(s.k==='free')return`<li class="walk free${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">자유 시간 ${s.min}분 · ${esc(s.at)} 근처 <span class="badge b-ok">${esc(s.why)} 원하는 도착 시각에 맞춰요</span></span></li>`;
- if(s.k==='walk')return`<li class="walk${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">${esc(s.to)}(으)로 이동 · ${s.via?esc(s.via)+' 약':s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분${s.via?' <span class="badge b-me">예상 · 실제 차편 시간을 확인하세요</span>':''}${s.taxi&&s.sun?' <span class="badge b-warn">버스가 다니기 전이라 택시로 가요</span>':s.taxi?' <span class="badge b-warn">버스를 오래 기다리지 않게 택시로 가요</span>':''}</span></li>`;
+ if(s.k==='walk')return`<li class="walk${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">${esc(s.to)}(으)로 이동 · ${s.via?esc(s.via)+' 약':s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분${s.via?' <span class="badge b-me">예상 · 실제 차편 시간을 확인하세요</span>':''}${s.taxi&&s.sun?' <span class="badge b-warn">버스가 다니기 전이라 택시로 가요</span>':s.taxi?' <span class="badge b-warn">버스를 오래 기다리지 않게 택시로 가요</span>':''}${bookCard(s)}</span></li>`;
  if(s.k==='bus'){const[g,l]=grade(s.gap);return`<li class="bus${state}"><span class="t">${hm(s.dep)}</span><span class="dot"><i></i></span><span class="c"><b><span class="rno">${bn(s.no)}</span> 버스 · ${esc(s.to)} 방면</b><span class="stops"><span><i class="on">타는 곳</i>${esc(s.fromStop||s.from)}</span><span><i>내리는 곳</i>${esc(s.toStop||s.to)} · ${hm(s.arr)} 도착 (${s.arr-s.dep}분)</span></span><span class="badge ${g}">${l}</span></span></li>`}
  const plus=s.leave-s.arr-s.base;
  return`<li class="stay${state}"><span class="t">${hm(s.arr)}</span><span class="dot"><i></i></span><span class="c"><b><button class="plink" data-act="spot" data-id="${s.p.id}">${esc(s.p.name)}</button></b>${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지${s.custom?' <span class="badge b-me">직접 정한 시간</span>':''}${s.win?` <span class="badge b-me">${s.win} 희망</span>`:s.want!=null?` <span class="badge b-me">${hm(s.want)} 도착 희망</span>`:''}${s.sunrise?`<br><span class="badge b-sun">일출 명소 · 해 뜨기 15분 전 도착</span>${s.p.remote&&s.leave-s.arr>45?` <span class="badge b-ok">첫 버스 ${hm(s.leave+5)}까지 근처에서 아침·산책</span>`:''}`:plus>0&&s.p.remote?`<br><span class="badge b-ok">버스 시간에 맞춰 +${plus}분 여유</span>`:''}${(()=>{const z=sunNow();return sees(s,z.set)?`<br><span class="badge b-sun">일몰 ${hm(z.set)} · 노을 보기 좋은 곳</span>`:sees(s,z.rise)?`<br><span class="badge b-sun">일출 ${hm(z.rise)} · 해돋이 보기 좋은 곳</span>`:''})()}${introHTML(s.p)}${s.extras.map(x=>`<span class="extra">+ ${esc(x.name)} ${x.mins}분</span>`).join('')}${S.screen==='pre3'&&s.sunrise?'':S.screen==='pre3'&&S.edit?edCtl(s):S.screen==='pre3'?`<br><button class="mini" data-act="drop" data-id="${s.p.id}">이 장소 빼고 다시 짜기</button>`:''}</span></li>`}
@@ -505,7 +519,7 @@ function stepTitle(s){return s.k==='start'?`${s.at} 출발`:s.k==='end'?`${s.at}
 function stepMeta(s){return s.k==='walk'?`${s.via?s.via+' 약':s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분`:s.k==='bus'?`${s.fromStop||s.from} 승차 · ${s.arr-s.dep}분`:s.k==='stay'?`${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지`:s.k==='free'?`${s.at} 근처`:''}
 function tripTL(st,now,dl,focus){const T=S.trip;S.rowOpen=S.rowOpen||{};
  return`<ol class="tl trl">${st.map((s,i)=>{const en=stepEnd(s),t0=s.k==='stay'?s.arr:s.k==='bus'?s.dep:s.t,state=en<=now&&s.k!=='end'?' done':t0<=now&&now<en?' now':'',key=s.k+t0+i,open=S.rowOpen[key]??(i===focus);
-  let body='';if(open){const raw=stepHTML(s,now,dl),c=raw.slice(raw.indexOf('<span class="c">')+16,raw.lastIndexOf('</span></li>'));const bi=c.indexOf('<b>'),be=c.indexOf('</b>',bi);body=bi>=0?c.slice(0,bi)+c.slice(be+4):c;
+  let body='';if(open){const raw=stepHTML(s,now,dl),c=raw.slice(raw.indexOf('<span class="c">')+16,raw.lastIndexOf('</span></li>'));const bi=c.trimStart().startsWith('<b>')?c.indexOf('<b>'):-1,be=c.indexOf('</b>',bi);body=bi>=0?c.slice(0,bi)+c.slice(be+4):c;
    if(i===focus)body=`<div id="guidebox">${guideHTML()}</div>`+body;
    else if(s.k==='bus'&&!state)body+=dirHTML(llOfName(s.from),s.from,llOfName(s.to),s.to)}
   return`<li class="trw ${s.k}${state}${open?' open':''}"><button class="trh" data-act="trow" data-k="${key}" data-o="${open?1:0}" aria-expanded="${open}"><span class="t">${hm(t0)}</span><span class="dot"><i></i></span><span class="tt"><b>${s.k==='bus'?`<span class="rno">${esc(bn(s.no))}</span> `:''}${esc(s.k==='bus'?`버스 · ${s.to} 방면`:stepTitle(s))}${state===' now'?' <em>지금</em>':''}</b>${stepMeta(s)?`<small>${esc(stepMeta(s))}</small>`:''}</span><span class="chev" aria-hidden="true"></span></button>${open?`<div class="tbody">${body}</div>`:''}</li>`}).join('')}</ol>`}
@@ -636,7 +650,7 @@ function extFromMe(me,r){r=r||REGION;const access=d=>d<700?Math.max(5,Math.ceil(
  const opts=(EXT[r.id]||[]).map(([n,via,min,mode,ll])=>{const a=access(distM(me,ll));return{n,via,mode,a,ride:min,total:a+min}}).sort((x,y)=>x.total-y.total);
  const direct=Math.round((distM(me,r.hub.ll)/1000/55*60+30)/10)*10,c=CITIES.map(c=>({c,d:distM(me,[c[1],c[2]])})).sort((x,y)=>x.d-y.d)[0],near=c&&c.d<25000?c.c[0]+' 근처':'';
  const label=`내 위치${near?` (${near})`:''}`;const o=opts[0];
- if(o&&o.total<=direct+30)return{name:label,ll:r.hub.ll,kind:'내 위치에서',min:o.total,ext:{from:label,via:`${o.n}까지 ${o.a}분 + ${o.via} ${o.ride}분`,viaBack:`${o.via} ${o.ride}분 + ${o.n}에서 ${o.a}분`,mode:o.mode,short:o.via},me,al:[]};
+ if(o&&o.total<=direct+30)return{name:label,ll:r.hub.ll,kind:'내 위치에서',min:o.total,ext:{from:label,via:`${o.n}까지 ${o.a}분 + ${o.via} ${o.ride}분`,viaBack:`${o.via} ${o.ride}분 + ${o.n}에서 ${o.a}분`,mode:o.mode,short:o.via,stn:o.n,acc:o.a},me,al:[]};
  return{name:label,ll:r.hub.ll,kind:'내 위치에서',min:direct,ext:{from:label,via:'기차·버스',mode:'기차'},me,al:[]}}
 
 try{JSON.parse(localStorage.getItem('ebeon-dyn')||'[]').forEach(raw=>{try{buildRegion(raw)}catch(e){}})}catch(e){}
@@ -744,9 +758,9 @@ function guideHTML(){const T=S.trip;if(!T)return'';const now=T.now,st=T.steps;
  const nm=st.find(s=>(s.k==='bus'&&s.dep>=now)||(s.k==='walk'&&s.t+s.min>now));if(!nm)return'';
  const isBus=nm.k==='bus',tg=llOfName(isBus?nm.from:nm.to),label=isBus?(nm.fromStop||nm.from):nm.to,me=(locNow()||{}).ll;
  let how='';
- if(me)how=`<div class="mehow" data-tl="${tg.join(',')}" data-bus="${isBus?1:''}" data-no="${esc(nm.no||'')}" data-dep="${nm.dep||''}">${howHTML(me,tg,isBus,nm.no,nm.dep)}</div>`;
+ if(nm.via)how='';else if(me)how=`<div class="mehow" data-tl="${tg.join(',')}" data-bus="${isBus?1:''}" data-no="${esc(nm.no||'')}" data-dep="${nm.dep||''}">${howHTML(me,tg,isBus,nm.no,nm.dep)}</div>`;
  else how=`<p class="gnote">위치를 켜면 여기서 정류장까지 방향과 거리를 바로 알려 드려요. <button class="mini" data-act="locAllow">위치 켜기</button></p>`;
- return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${bn(nm.no)} 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.via?esc(nm.via):nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${(()=>{const fromN=isBus?nm.from:nm.from,toN=nm.to,fl=me||llOfName(fromN),tl=llOfName(toN);return dirHTML(fl,me?'':fromN,tl,toN)})()}${isBus?liveHTML(tg,label):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p></div>`}
+ return`<div class="guide"><div class="gh"><span class="gk">지금 할 일</span><b>${isBus?`${bn(nm.no)} 버스 타러 ${esc(label)}`:`${esc(label)}(으)로 이동`}</b><p>${isBus?`${hm(nm.dep)} 출발 · ${esc(nm.to)} 방면`:`${nm.via?esc(nm.via):nm.taxi?'택시':'도보·시내버스'} 약 ${nm.min}분`}</p></div>${how}${nm.via?`<p class="lvwait">${nm.home?'돌아가는':'타고 가는'} 기차·버스는 아래 예매 정보에서 확인하고 공식 사이트에서 예매하세요.</p>`:`${(()=>{const fromN=isBus?nm.from:nm.from,toN=nm.to,fl=me||llOfName(fromN),tl=llOfName(toN);return dirHTML(fl,me?'':fromN,tl,toN)})()}${isBus?liveHTML(tg,label):''}${guideMap(me,tg,label)}<p class="gfoot">지도 위쪽이 북쪽이에요.${KREADY?'':' 카카오 키를 넣으면 이 자리에 실제 지도가 나와요.'}</p>`}</div>`}
 function locAllow(){S.loc={mode:'asking',pendingQuick:S.loc.pendingQuick};updLoc();
  const fail=()=>{if(S.loc.mode==='real')return;const q=S.loc.pendingQuick;S.loc={mode:'demo',far:false};if(q){S.locMsg='위치를 받을 수 없어요. 아래에서 출발지를 검색해 주세요. (이 미리보기 화면은 브라우저가 위치 권한을 막아 두었어요. 실제 앱에서는 휴대폰 GPS로 찾아요.)';render()}else updLoc()};
  if(!navigator.geolocation)return fail();
@@ -988,7 +1002,7 @@ function build(){S.edit=false;S.edMsg='';S.edLog=[];const rg=regionOf(S.text);if
    else p=makePlans({...base,start})[0];
    if(!p){const r=sim([],{t:start,loc:'hub',deadline:end,start:true,origin,endOrigin,sunrise:base.sunrise});p={sunrise:base.sunrise||null,seq:[],steps:r.steps,end:r.end,wait:0,mult:1,matched:[]}}
    used.push(...p.seq,...(p.sunrise?[p.sunrise.id]:[]));days.push({i,n,date,start,end,origin,endOrigin,plan:p,autoStart,autoEnd})}
-  const miss=tx.must.filter(m=>!used.includes(m));S.multi=days;S.multiMiss=miss;S.msg='';S.tab=Math.min(S.tab,n-1);S.screen='pre3';return}
+  const miss=tx.must.filter(m=>!used.includes(m));days.forEach(d=>d.plan&&d.plan.steps&&d.plan.steps.forEach(s=>{if(s.bk)s.bk.date=d.date}));S.multi=days;S.multiMiss=miss;S.msg='';S.tab=Math.min(S.tab,n-1);S.screen='pre3';return}
  S.multi=null;
  const sun0=sunTimes(S.form.date,HUB.ll),po={sun:sun0,start:tm(S.form.start),deadline:tm(S.form.deadline),tags,must:tx.must,exclude:S.exclude,origin:S.form.origin};
  if(tags.includes('일출'))po.sunrise=srPlan(S.form.origin,sun0,tx.must,S.exclude);
@@ -1104,6 +1118,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'pickPlace':{const x=(KRES[el.dataset.q]||{list:[]}).list[+el.dataset.i];if(!x)break;const o=originFromLL(x.ll,x.name,x.addr);S.form.origin=o;S.fromQ='';S.fromOpen=false;S.exclude=[];
    if(o.ext){S.form.mode=o.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(S.screen!=='quick'&&tm(S.form.start)>tm('08:00'))S.form.start='08:00';S.locMsg=`${x.name}에서 출발 · ${REGION.name}까지 약 ${Math.floor(o.min/60)}시간${o.min%60?' '+o.min%60+'분':''} (${o.ext.via}, 예상)`}else S.locMsg=`${x.name}에서 출발 · ${HUB.name}까지 약 ${o.min}분`;break}
   case'fromRetry':{const l=document.getElementById('fromList');delete KRES[(S.fromQ||'').trim()];KERR=false;kSearch(S.fromQ);if(l)l.innerHTML=originList();return}
+  case'copyBook':{const tx=el.dataset.txt;const done=()=>{el.textContent='복사했어요 ✓';setTimeout(()=>{el.textContent='예매 정보 복사'},1800)};
+   try{navigator.clipboard.writeText(tx).then(done,()=>{prompt('아래 내용을 복사하세요',tx)})}catch(x){done()}return}
   case'pickOrigin':S.locMsg='';S.form.origin=originByName(el.dataset.n);if(S.form.origin.ext){S.form.mode=S.form.origin.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(tm(S.form.start)>tm('09:00'))S.form.start='08:00'}S.fromQ='';S.fromOpen=false;S.exclude=[];break;
   case'build':S.exclude=[];S.tab=0;build();break;
   case'tab':S.tab=+el.dataset.i;break;
