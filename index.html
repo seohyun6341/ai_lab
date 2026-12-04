@@ -280,9 +280,9 @@ const REG={
 ]}
 };
 /* 다른 지역에서 출발: 기차·시외버스로 환승 지점까지 오는 시간(예상, 환승·대기 포함) */
-const EXT={cc:[['서울 청량리역','ITX-청춘',75,'기차'],['서울 용산역','ITX-청춘',95,'기차'],['서울 상봉역','경춘선 전철',90,'기차'],['동서울터미널','시외버스',95,'시외·고속버스'],['서울 잠실역','시외버스',100,'시외·고속버스'],['인천','전철+ITX-청춘',150,'기차'],['원주','시외버스',90,'시외·고속버스'],['강릉','시외버스',165,'시외·고속버스']],
- gn:[['서울역','KTX-이음',120,'기차'],['서울 청량리역','KTX-이음',105,'기차'],['서울 상봉역','KTX-이음',100,'기차'],['동서울터미널','시외버스',170,'시외·고속버스'],['서울 고속버스터미널','고속버스',170,'시외·고속버스'],['원주역','KTX-이음',60,'기차'],['평창역','KTX-이음',35,'기차'],['춘천','시외버스',165,'시외·고속버스']]};
-Object.entries(EXT).forEach(([id,a])=>a.forEach(([n,via,min,mode])=>REG[id].origins.push({name:`${n} (${via})`,ll:REG[id].hub.ll,kind:'다른 지역에서',min,ext:{from:n,via,mode},al:[n.replace(/^서울 /,''),'서울',via]})));
+const EXT={cc:[['서울 청량리역','ITX-청춘',75,'기차',[37.5803,127.047]],['서울 용산역','ITX-청춘',95,'기차',[37.5298,126.9648]],['서울 상봉역','경춘선 전철',90,'기차',[37.5965,127.0857]],['동서울터미널','시외버스',95,'시외·고속버스',[37.5345,127.0947]],['서울 잠실역','시외버스',100,'시외·고속버스',[37.5133,127.1001]],['인천','전철+ITX-청춘',150,'기차',[37.4563,126.7052]],['원주','시외버스',90,'시외·고속버스',[37.3446,127.9295]],['강릉','시외버스',165,'시외·고속버스',[37.7647,128.8781]]],
+ gn:[['서울역','KTX-이음',120,'기차',[37.5547,126.9707]],['서울 청량리역','KTX-이음',105,'기차',[37.5803,127.047]],['서울 상봉역','KTX-이음',100,'기차',[37.5965,127.0857]],['동서울터미널','시외버스',170,'시외·고속버스',[37.5345,127.0947]],['서울 고속버스터미널','고속버스',170,'시외·고속버스',[37.5045,127.0049]],['원주역','KTX-이음',60,'기차',[37.318,127.8888]],['평창역','KTX-이음',35,'기차',[37.5641,128.4249]],['춘천','시외버스',165,'시외·고속버스',[37.8633,127.7232]]]};
+Object.entries(EXT).forEach(([id,a])=>a.forEach(([n,via,min,mode,ll])=>REG[id].origins.push({name:`${n} (${via})`,ll:REG[id].hub.ll,kind:'다른 지역에서',min,ext:{from:n,via,mode,st:ll},al:[n.replace(/^서울 /,''),'서울',via]})));
 let REGION,P,ORIGINS,HUB;
 /* 일출·일몰 계산 (천문 공식, 해발 0m 기준, 발표값과 1~2분 오차) */
 function sunTimes(dateStr,ll){const rad=Math.PI/180,dayMs=864e5,J1970=2440588,J2000=2451545,e=rad*23.4397,J0=.0009,lat=ll[0],lng=ll[1];
@@ -362,7 +362,7 @@ function sim(seq,o){SIMFAIL=null;const AT=o.at||{},ST=o.stays||{},WIN=o.win||{};
   if(p.remote){const d=nb(p,'ret',t+base+5);if(d==null){SIMFAIL=p.id;return null}leave=d-5;wait+=Math.max(0,leave-t-base-30)}
   steps.push({k:'stay',p,arr:t,leave,base,custom:ST[id]!=null,want,win:WIN[id]?WIN[id].label:null,extras:[]});t=leave;loc=p.id}
  if(!toHub())return null;
- if(endOrg.min){steps.push({k:'walk',from:HUB.name,to:endOrg.ext?endOrg.ext.from:endOrg.name,t,min:endOrg.min,fromHub:true,home:true,via:endOrg.ext&&endOrg.ext.via});t+=endOrg.min}
+ if(endOrg.min){steps.push({k:'walk',from:HUB.name,to:endOrg.ext?endOrg.ext.from:endOrg.name,t,min:endOrg.min,fromHub:true,home:true,via:endOrg.ext&&(endOrg.ext.viaBack||endOrg.ext.via)});t+=endOrg.min}
  steps.push({k:'end',t,at:endOrg.ext?endOrg.ext.from:endOrg.name});
  return{steps,end:t,wait,ok:t<=o.deadline-10}}
 function fitSim(seq,o){for(let k=seq.length;k>=0;k--){const r=sim(seq.slice(0,k),o);if(r&&r.ok)return Object.assign(r,{dropped:seq.slice(k)})}return null}
@@ -611,6 +611,13 @@ async function loadCity(c,me){if(!TAGO_KEY&&!API_BASE)throw new Error('인증키
  const raw={id:'d_'+c[0],c,items:items.map(x=>({contentid:x.contentid,contenttypeid:x.contenttypeid,title:x.title,mapx:x.mapx,mapy:x.mapy,firstimage:x.firstimage||'',addr1:x.addr1||''})),me:me||null,tago:tagoCode,at:Date.now()};
  const r=buildRegion(raw);try{const all=JSON.parse(localStorage.getItem(DYNKEY)||'[]').filter(x=>x.id!==raw.id);all.push(raw);localStorage.setItem(DYNKEY,JSON.stringify(all.slice(-4)))}catch(e){}return r}
 const nearestCity=ll=>CITIES.map(c=>({c,d:distM(ll,[c[1],c[2]])})).sort((p,q)=>p.d-q.d)[0];
+/* 내 위치에서 출발: 가장 빠른 역·터미널까지(도시 대중교통 예상) + 기차·버스 */
+function extFromMe(me,r){r=r||REGION;const access=d=>d<700?Math.max(5,Math.ceil(d/67)):Math.round((d/1000/18*60+12)/5)*5;
+ const opts=(EXT[r.id]||[]).map(([n,via,min,mode,ll])=>{const a=access(distM(me,ll));return{n,via,mode,a,ride:min,total:a+min}}).sort((x,y)=>x.total-y.total);
+ const direct=Math.round((distM(me,r.hub.ll)/1000/55*60+30)/10)*10,c=CITIES.map(c=>({c,d:distM(me,[c[1],c[2]])})).sort((x,y)=>x.d-y.d)[0],near=c&&c.d<25000?c.c[0]+' 근처':'';
+ const label=`내 위치${near?` (${near})`:''}`;const o=opts[0];
+ if(o&&o.total<=direct+30)return{name:label,ll:r.hub.ll,kind:'내 위치에서',min:o.total,ext:{from:label,via:`${o.n}까지 ${o.a}분 + ${o.via} ${o.ride}분`,viaBack:`${o.via} ${o.ride}분 + ${o.n}에서 ${o.a}분`,mode:o.mode,short:o.via},me,al:[]};
+ return{name:label,ll:r.hub.ll,kind:'내 위치에서',min:direct,ext:{from:label,via:'기차·버스',mode:'기차'},me,al:[]}}
 
 try{JSON.parse(localStorage.getItem('ebeon-dyn')||'[]').forEach(raw=>{try{buildRegion(raw)}catch(e){}})}catch(e){}
 const stopKey=n=>(n||'').replace(/\s*(정류장|환승센터|·.*| 코리아| 커피거리| 수산시장)$/g,'').split(/\s/)[0];
@@ -726,9 +733,8 @@ function locAllow(){S.loc={mode:'asking',pendingQuick:S.loc.pendingQuick};updLoc
  try{navigator.geolocation.watchPosition(pos=>{const q=S.loc.pendingQuick;S.loc={mode:'real',ll:[pos.coords.latitude,pos.coords.longitude],acc:Math.round(pos.coords.accuracy)};if(q)applyQuickLoc();else updLoc()},fail,{enableHighAccuracy:true,maximumAge:15000,timeout:10000})}catch(e){fail()}
  setTimeout(()=>{if(S.loc.mode==='asking')fail()},12000)}
 function applyQuickLoc(){S.loc.pendingQuick=false;const nr=nearestAll(S.loc.ll);
- if(nr.d>15000){const d=distM(S.loc.ll,HUB.ll),min=Math.round((d/1000/55*60+30)/10)*10,c=nearestCity(S.loc.ll),place=c&&c.d<30000?c.c[0]+' 근처':'현재 위치';
-  S.form.origin={name:`${place}에서 출발`,ll:HUB.ll,kind:'다른 지역에서',min,ext:{from:place,via:'기차·버스',mode:'기차'},al:[]};S.form.mode='기차';
-  S.locMsg=`${place==='현재 위치'?'지금 계신 곳에서 출발할게요.':`지금 ${place}에 계시네요.`} ${REGION.name}까지 대중교통으로 약 ${Math.floor(min/60)}시간 ${min%60?min%60+'분':''} 걸린다고 보고 일정을 짤게요(예상). 타실 기차·버스를 알면 아래 "다른 지역에서 오시나요?"에서 골라 주세요. 다른 여행지로 가려면 위에서 지역을 바꿔 주세요.`;S.exclude=[];render();return}
+ if(nr.d>15000){const o=extFromMe(S.loc.ll);S.form.origin=o;S.form.mode=o.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(S.screen!=='quick'&&tm(S.form.start)>tm('08:00'))S.form.start='08:00';
+  S.locMsg=`내 위치에서 출발할게요 · ${REGION.name}${HUB.name.includes(REGION.name)?'':' '+HUB.name}까지 약 ${Math.floor(o.min/60)}시간${o.min%60?' '+o.min%60+'분':''} (${o.ext.via}, 예상). 다른 여행지로 가려면 위에서 지역을 바꿔 주세요.`;S.exclude=[];render();return}
  setRegion(nr.region);S.form.origin=nr.kind==='origin'?nr.o:nr.kind==='hub'?ORIGINS[0]:{name:`현재 위치 (${nr.name} 근처)`,ll:S.loc.ll,kind:'현재 위치',min:Math.max(5,Math.round(distM(S.loc.ll,HUB.ll)/300)),pid:nr.id,al:[]};
  S.locMsg=`현재 위치로 찾았어요 · 지역 ${REGION.name} · 가장 가까운 곳 ${nr.name} (${fmtD(nr.d)})`;S.fromQ='';S.fromOpen=false;S.exclude=[];render()}
 function meTick(){const me=(locNow()||{}).ll;if(!me)return false;
@@ -1074,7 +1080,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'spotTag':S.spotTag=el.dataset.k;break;
   case'spot':{const x=spotOf(el.dataset.id);if(x){acts=[];S.sheet={html:`${spotCard(x.p,x.r,true).replace(/<button class="btn ghost spgo"[^>]*>[^<]*<\/button>/,'')}`}}break}
   case'spotPlan':{const x=spotOf(el.dataset.id);setRegion(x.r.id);S.form.origin=ORIGINS[0];S.exclude=[];S.text=`${x.p.name} 가고 싶어`;S.sheet=null;S.screen='pre2';break}
-  case'region':{S.spotTag='';const po=S.form.origin;setRegion(el.dataset.r);S.form.stay='';S.form.origin=po&&po.ext&&!Object.values(REG).some(r=>r.origins.includes(po))&&S.loc.ll?{...po,ll:HUB.ll,min:Math.round((distM(S.loc.ll,HUB.ll)/1000/55*60+30)/10)*10}:ORIGINS[0];S.exclude=[];S.fromQ='';S.fromOpen=false;const ok=new Set(Object.values(kwFor()).flat());S.tags=S.tags.filter(k=>ok.has(k));break}
+  case'region':{S.spotTag='';const po=S.form.origin;setRegion(el.dataset.r);S.form.stay='';S.form.origin=po&&po.me?extFromMe(po.me):ORIGINS[0];S.exclude=[];S.fromQ='';S.fromOpen=false;const ok=new Set(Object.values(kwFor()).flat());S.tags=S.tags.filter(k=>ok.has(k));break}
   case'pickOrigin':S.locMsg='';S.form.origin=originByName(el.dataset.n);if(S.form.origin.ext){S.form.mode=S.form.origin.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(tm(S.form.start)>tm('09:00'))S.form.start='08:00'}S.fromQ='';S.fromOpen=false;S.exclude=[];break;
   case'build':S.exclude=[];S.tab=0;build();break;
   case'tab':S.tab=+el.dataset.i;break;
