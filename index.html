@@ -77,6 +77,7 @@ div.f{margin:0 0 16px}
 .dsteps b{display:block;font-size:15px}.dsteps em{font-style:normal;color:var(--coral);font-size:14px;margin-left:4px}.dsteps div>span{display:block;font-size:13.5px;color:var(--mute)}.dsteps .rno{display:inline-block;font-size:14px}.dsum{font-weight:700;margin:0 0 8px;font-size:15px}
 .regions .other{border-style:dashed;background:none}.citys{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.seg button[data-act=cityOpen]{color:var(--mute)}
 .spimg{display:block;width:100%;height:150px;object-fit:cover;border-radius:12px;margin:0 0 10px;background:var(--lake2)}
+.optg{margin:8px 12px 2px;font-size:12.5px;color:var(--mute);font-weight:700}
 .extpick{margin:10px 0 4px}.extpick summary{cursor:pointer;font-weight:600;color:var(--lake);padding:8px 0}.extpick .chips{margin:6px 0}
 .board{border:2px solid var(--coral);border-radius:18px;padding:14px;margin:0 0 14px}.board b{font-size:18px}.board p{margin:4px 0 8px;color:var(--mute);font-size:15px}.board .btn{margin-top:0}
 .trh2{font-size:19px;margin:20px 0 10px}.trh2 small{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
@@ -434,7 +435,7 @@ const API_BASE='';
 let TAGO_KEY='';try{TAGO_KEY=localStorage.getItem('ebeon-tago-key')||''}catch(e){}
 let KREADY=false,MAPS=[],KSTAT='시작 전',MEOV=[];
 if(KAKAO_JS_KEY){const go=()=>{try{KSTAT='지도 준비 중';kakao.maps.load(()=>{KREADY=true;KSTAT='완료';render()})}catch(e){KSTAT='지도 준비 실패: '+(e&&e.message||e)}};
- if(window.kakao&&window.kakao.maps&&window.kakao.maps.load)go();else{let tries=0;const add=()=>{tries++;const sc=document.createElement('script');sc.referrerPolicy=tries%2?'origin':'no-referrer';sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey='+encodeURIComponent(KAKAO_JS_KEY)+(tries>1?'&r='+Date.now():'');sc.onload=go;sc.onerror=()=>{sc.remove();KSTAT='카카오 지도 파일을 받지 못했어요('+tries+'번째 시도)';if(tries<8)setTimeout(add,Math.min(1000*tries,4000));else render()};document.head.appendChild(sc)};add()}}
+ if(window.kakao&&window.kakao.maps&&window.kakao.maps.load)go();else{let tries=0;const add=()=>{tries++;const sc=document.createElement('script');sc.referrerPolicy=tries%2?'origin':'no-referrer';sc.src='https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey='+encodeURIComponent(KAKAO_JS_KEY)+(tries>1?'&r='+Date.now():'');sc.onload=go;sc.onerror=()=>{sc.remove();KSTAT='카카오 지도 파일을 받지 못했어요('+tries+'번째 시도)';if(tries<8)setTimeout(add,Math.min(1000*tries,4000));else render()};document.head.appendChild(sc)};add()}}
 function drawDirK(el,d){const K=kakao.maps,L=ll=>new K.LatLng(ll[0],ll[1]),map=new K.Map(el,{center:L(d.a),level:5}),bd=new K.LatLngBounds();
  const line=(pts,c,w,dash)=>{new K.Polyline({map,path:pts.map(L),strokeWeight:w,strokeColor:c,strokeOpacity:.95,strokeStyle:dash?'shortdash':'solid'});pts.forEach(x=>bd.extend(L(x)))};
  const me0=d.live&&(locNow()||{}).ll||d.a;const wl=new K.Polyline({map,path:[L(me0),L(d.board.ll)],strokeWeight:3,strokeColor:'#566978',strokeOpacity:.95,strokeStyle:'shortdash'});bd.extend(L(me0));bd.extend(L(d.board.ll));line(d.path,'#0b5d8f',5,0);line([d.alight.ll,d.b],'#566978',3,1);
@@ -517,10 +518,23 @@ function openTrip(t,di){setRegion(t.region||'cc');
   startTrip(d.seq,r?r.steps:[],{stays:d.stays,at:d.at,win:d.win,date:d.date,deadline:tm(d.end),mult:d.mult,tags:t.tags,title:t.title,origin:o,endOrigin:e});S.trip.saved=t;S.trip.autoEnd=!!d.autoEnd;S.trip.day=di;return}
  startTrip(t.seq,loadSaved(t),{stays:t.stays,at:t.at,win:t.win,date:t.date,deadline:tm(t.deadline),mult:t.mult,tags:t.tags,title:t.title,origin:(t.originObj||originByName(t.origin))})}
 function loadSaved(t){setRegion(t.region||'cc');const r=sim(t.seq,{stays:t.stays,at:t.at,win:t.win,t:tm(t.start),loc:'hub',deadline:tm(t.deadline),mult:t.mult,start:true,origin:(t.originObj||originByName(t.origin)),sunrise:t.sunrise});return r?r.steps:[]}
-const originList=()=>{const r=searchOrigins(S.fromQ);return r.length?r.map(o=>`<button type="button" class="opt${o.name===S.form.origin.name?' on':''}" data-act="pickOrigin" data-n="${esc(o.name)}" role="option"><b>${esc(o.name)}</b><small>${o.kind}${o.min?` · 환승 지점(${HUB.name})까지 ${o.min}분`:' · 버스 환승 지점'}</small></button>`).join(''):`<p class="hint" style="padding:10px 12px">'${esc(S.fromQ)}'에 맞는 곳이 없어요. 가까운 역이나 동네 이름으로 찾아보세요.</p>`};
+const KRES={};let KT=null;
+function kSearch(q){q=(q||'').trim();if(q.length<2||KRES[q]||!(window.kakao&&kakao.maps&&kakao.maps.services))return;KRES[q]={busy:1,list:[]};
+ try{new kakao.maps.services.Places().keywordSearch(q,(data,status)=>{KRES[q]={list:status===kakao.maps.services.Status.OK?data.slice(0,6).map(d=>({name:d.place_name,addr:d.road_address_name||d.address_name,ll:[+d.y,+d.x]})):[]};
+  if((S.fromQ||'').trim()===q){const l=document.getElementById('fromList');if(l)l.innerHTML=originList()}},{size:6})}catch(e){KRES[q]={list:[]}}}
+function originFromLL(ll,name,addr){const d=distM(ll,HUB.ll);
+ if(d<15000)return{name,ll,kind:addr?'직접 고른 곳 · '+addr.split(' ').slice(0,3).join(' '):'직접 고른 곳',min:Math.max(5,Math.round(d/300/5)*5),me:ll,pname:name,al:[]};
+ const o=extFromMe(ll);o.name=name;o.ext.from=name;o.pname=name;o.kind='직접 고른 곳에서';return o}
+function kResHTML(){const q=(S.fromQ||'').trim();if(q.length<2)return'';const r=KRES[q];
+ if(!(window.kakao&&kakao.maps&&kakao.maps.services))return'<p class="hint" style="padding:6px 12px">주소·장소 검색은 카카오 지도가 연결된 사이트에서 돼요.</p>';
+ if(!r||r.busy)return'<p class="hint" style="padding:6px 12px">주소·장소 찾는 중…</p>';
+ return r.list.length?`<p class="optg">주소·장소 검색 (카카오)</p>`+r.list.map((x,i)=>`<button type="button" class="opt" data-act="pickPlace" data-q="${esc(q)}" data-i="${i}" role="option"><b>${esc(x.name)}</b><small>${esc(x.addr)}${distM(x.ll,HUB.ll)>15000?` · ${esc(REGION.name)}까지 기차·버스로 이동`:''}</small></button>`).join(''):'<p class="hint" style="padding:6px 12px">검색된 주소·장소가 없어요.</p>'}
+const originList=()=>{const q=(S.fromQ||'').trim(),r=searchOrigins(S.fromQ);kSearch(q);
+ const loc=r.map(o=>`<button type="button" class="opt${o.name===S.form.origin.name?' on':''}" data-act="pickOrigin" data-n="${esc(o.name)}" role="option"><b>${esc(o.name)}</b><small>${o.kind}${o.min?` · 환승 지점(${HUB.name})까지 ${o.ext?'약 ':''}${o.min}분`:' · 버스 환승 지점'}</small></button>`).join('');
+ return (loc?(q?'<p class="optg">앱에 등록된 곳</p>':'')+loc:'')+kResHTML()||`<p class="hint" style="padding:10px 12px">'${esc(S.fromQ)}'에 맞는 곳이 없어요.</p>`};
 const originPicker=label=>`<div class="f"><span class="fl">${label}</span><button type="button" class="btn ghost locbtn" data-act="locFind"><span class="pin"></span>${S.loc.mode==='asking'&&S.loc.pendingQuick?'내 위치를 확인하는 중…':'내 위치로 출발지 찾기'}</button>${S.locMsg?`<p class="hint locmsg">${esc(S.locMsg)}</p>`:''}<div class="picked"><b>${esc(S.form.origin.name)}</b><small>${S.form.origin.kind}${S.form.origin.min?` · ${HUB.name}까지 ${S.form.origin.ext?'약 ':''}${S.form.origin.min}분${S.form.origin.ext?' (예상)':''}`:''}</small></div>
  ${ORIGINS.some(o=>o.ext)?`<details class="extpick"${S.form.origin.ext?' open':''}><summary>다른 지역에서 오시나요? (서울 등)</summary><div class="chips">${ORIGINS.filter(o=>o.ext).map(o=>`<button type="button" class="chip${o.name===S.form.origin.name?' on':''}" data-act="pickOrigin" data-n="${esc(o.name)}">${esc(o.ext.from)} · ${esc(o.ext.via)} ${o.min}분</button>`).join('')}</div><p class="hint">걸리는 시간은 환승·대기를 포함한 예상이에요. 출발 시각은 집에서 나서는 시간, 귀가 기준은 집에 도착하는 시간으로 넣어 주세요.</p></details>`:''}
- <input id="fromQ" class="search" type="search" value="${esc(S.fromQ)}" placeholder="역, 터미널, 동네, 숙소 검색 (초성 가능: ㄴㅊㅊ)" autocomplete="off" role="combobox" aria-expanded="${S.fromOpen||S.fromQ?'true':'false'}" aria-controls="fromList">
+ <input id="fromQ" class="search" type="search" value="${esc(S.fromQ)}" placeholder="주소, 동네, 건물, 역 이름 검색 (예: 망원동, 서울역)" autocomplete="off" role="combobox" aria-expanded="${S.fromOpen||S.fromQ?'true':'false'}" aria-controls="fromList">
  <div id="fromList" class="opts" role="listbox"${S.fromOpen||S.fromQ?'':' hidden'}>${S.fromOpen||S.fromQ?originList():''}</div></div>`;
 const addDays=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const md=d=>`${+d.slice(5,7)}/${+d.slice(8)}`;
@@ -1080,7 +1094,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'spotTag':S.spotTag=el.dataset.k;break;
   case'spot':{const x=spotOf(el.dataset.id);if(x){acts=[];S.sheet={html:`${spotCard(x.p,x.r,true).replace(/<button class="btn ghost spgo"[^>]*>[^<]*<\/button>/,'')}`}}break}
   case'spotPlan':{const x=spotOf(el.dataset.id);setRegion(x.r.id);S.form.origin=ORIGINS[0];S.exclude=[];S.text=`${x.p.name} 가고 싶어`;S.sheet=null;S.screen='pre2';break}
-  case'region':{S.spotTag='';const po=S.form.origin;setRegion(el.dataset.r);S.form.stay='';S.form.origin=po&&po.me?extFromMe(po.me):ORIGINS[0];S.exclude=[];S.fromQ='';S.fromOpen=false;const ok=new Set(Object.values(kwFor()).flat());S.tags=S.tags.filter(k=>ok.has(k));break}
+  case'region':{S.spotTag='';const po=S.form.origin;setRegion(el.dataset.r);S.form.stay='';S.form.origin=po&&po.me?(po.pname?originFromLL(po.me,po.pname):(distM(po.me,HUB.ll)<15000?ORIGINS[0]:extFromMe(po.me))):ORIGINS[0];S.exclude=[];S.fromQ='';S.fromOpen=false;const ok=new Set(Object.values(kwFor()).flat());S.tags=S.tags.filter(k=>ok.has(k));break}
+  case'pickPlace':{const x=(KRES[el.dataset.q]||{list:[]}).list[+el.dataset.i];if(!x)break;const o=originFromLL(x.ll,x.name,x.addr);S.form.origin=o;S.fromQ='';S.fromOpen=false;S.exclude=[];
+   if(o.ext){S.form.mode=o.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(S.screen!=='quick'&&tm(S.form.start)>tm('08:00'))S.form.start='08:00';S.locMsg=`${x.name}에서 출발 · ${REGION.name}까지 약 ${Math.floor(o.min/60)}시간${o.min%60?' '+o.min%60+'분':''} (${o.ext.via}, 예상)`}else S.locMsg=`${x.name}에서 출발 · ${HUB.name}까지 약 ${o.min}분`;break}
   case'pickOrigin':S.locMsg='';S.form.origin=originByName(el.dataset.n);if(S.form.origin.ext){S.form.mode=S.form.origin.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(tm(S.form.start)>tm('09:00'))S.form.start='08:00'}S.fromQ='';S.fromOpen=false;S.exclude=[];break;
   case'build':S.exclude=[];S.tab=0;build();break;
   case'tab':S.tab=+el.dataset.i;break;
