@@ -79,7 +79,7 @@ div.f{margin:0 0 16px}
 .spimg{display:block;width:100%;height:150px;object-fit:cover;border-radius:12px;margin:0 0 10px;background:var(--lake2)}
 .optg{margin:8px 12px 2px;font-size:12.5px;color:var(--mute);font-weight:700}
 .extpick{margin:10px 0 4px}.extpick summary{cursor:pointer;font-weight:600;color:var(--lake);padding:8px 0}.extpick .chips{margin:6px 0}
-.bookc{margin:10px 0 4px;padding:12px;border:1.5px solid var(--lake);border-radius:14px;background:var(--paper);color:var(--ink);font-size:14.5px}.bookc>b{display:block;font-size:15.5px;margin-bottom:6px}
+.bookjump{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;margin:6px 0 12px;padding:10px 14px;border:0;border-radius:14px;background:var(--coral);color:#fff;font-weight:700;font-size:16px;cursor:pointer;text-align:left}.bookc{margin:10px 0 4px;padding:12px;border:1.5px solid var(--lake);border-radius:14px;background:var(--paper);color:var(--ink);font-size:14.5px}.bookc>b{display:block;font-size:15.5px;margin-bottom:6px}
 .bookc dl{display:grid;grid-template-columns:3.2em 1fr;gap:3px 8px;margin:0 0 10px}.bookc dt{color:var(--mute)}.bookc dd{margin:0;font-weight:600}.bookbtn{display:flex;flex-wrap:wrap;gap:8px}.bookbtn .btn{flex:1 1 140px;margin:0;text-align:center;text-decoration:none;min-height:44px;display:flex;align-items:center;justify-content:center}
 .board{border:2px solid var(--coral);border-radius:18px;padding:14px;margin:0 0 14px}.board b{font-size:18px}.board p{margin:4px 0 8px;color:var(--mute);font-size:15px}.board .btn{margin-top:0}
 .trh2{font-size:19px;margin:20px 0 10px}.trh2 small{display:block;font-size:13px;color:var(--mute);font-weight:400;margin-top:2px}
@@ -198,6 +198,16 @@ ol.tl li.now .c b::after{content:" · 지금";color:var(--coral);font-size:14px}
 .empty{text-align:center;color:var(--mute);padding:30px 10px}
 .foot{font-size:13px;color:var(--mute);margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
 .check{width:72px;height:72px;border-radius:50%;background:var(--ok2);color:var(--ok);display:grid;place-items:center;font-size:38px;margin:10px 0 14px}
+.foodbtn{display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1.5px solid var(--coral);color:var(--coral);background:var(--coral2);border-radius:99px;padding:5px 12px;font-size:14px;font-weight:700;cursor:pointer;min-height:34px}
+.lunch{background:var(--warn2);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 12px}.lunch .foodbtn{margin-top:8px}
+.fchips{display:flex;gap:6px;margin:0 0 12px;flex-wrap:wrap}.fchips .chip{min-height:34px;padding:4px 12px;font-size:13.5px}
+.rc{display:grid;grid-template-columns:52px 1fr;gap:12px;border:1.5px solid var(--line);border-radius:16px;padding:12px;margin:0 0 9px}
+.rci{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;font-size:26px;background:var(--lake2)}
+.rc b{font-size:16.5px;display:block;word-break:keep-all}.rc .meta{font-size:13px;color:var(--mute)}
+.rc .fit{display:inline-block;font-size:12.5px;border-radius:99px;padding:1px 9px;margin:5px 4px 0 0;background:var(--ok2);color:var(--ok);font-weight:600}.rc .fit.w{background:var(--warn2);color:var(--warn)}
+.racts{display:flex;gap:6px;margin-top:8px}.racts>*{flex:1;text-align:center;font-size:13.5px;font-weight:700;border-radius:10px;padding:8px 4px;text-decoration:none;border:0;cursor:pointer;min-height:38px}
+.racts .a1{background:var(--lake);color:#fff}.racts .a2{background:var(--lake2);color:var(--ink)}
+.trh small.mealtag{color:var(--coral);font-weight:600}.fsrc{font-size:12px;color:var(--mute);margin:6px 0 4px}.card.fdiff{border:2px solid var(--lake)}.card.fdiff .btn{margin-top:8px}
 </style>
 </head>
 <body>
@@ -465,6 +475,55 @@ const stays=st=>st.filter(s=>s.k==='stay');
 const grade=g=>g==null?['b-bad','오늘 마지막 버스']:g<=45?['b-ok','놓쳐도 '+g+'분 뒤 다음 버스']:g<=90?['b-warn','놓치면 '+g+'분 대기']:['b-bad','놓치면 '+g+'분 대기 · 꼭 타세요'];
 const BOOK={train:['코레일에서 예매하기','https://www.letskorail.com/','코레일톡 앱에서도 예매할 수 있어요.'],kobus:['고속버스 예매하기','https://www.kobus.co.kr/','고속버스 티머니 앱에서도 예매할 수 있어요.'],txbus:['시외버스 예매하기','https://txbus.t-money.co.kr/','티머니GO 앱에서도 예매할 수 있어요. 일부 터미널은 버스타고(busterminal.or.kr)에서 예매해요.']};
 const DOW='일월화수목금토';
+/* ===== 맛집 추천: 카카오 장소 검색(음식점·카페) → 안 되면 OpenStreetMap → 그래도 안 되면 앱 예시 ===== */
+const FOOD={};const FOODK2=['막국수','닭갈비','순두부','한식','분식','카페','중식','일식','양식','치킨','고기','해물','국수','베이커리'];
+function foodRender(){const sc=document.querySelector('.sheet'),y=sc?sc.scrollTop:0;render();const n=document.querySelector('.sheet');if(n){n.style.animation='none';n.scrollTop=y}}
+function curSteps(){if(S.screen==='trip'&&S.trip)return S.trip.steps;if(S.multi)return(S.multi[S.tab]||{}).plan.steps;return(S.plans[S.tab]||{}).steps||[]}
+const foodKey=ll=>ll.map(x=>x.toFixed(4)).join(',');
+const walkOf=d=>Math.max(1,Math.ceil(d*1.3/67));
+function foodLoad(ll,near){const k=foodKey(ll);if(FOOD[k]&&FOOD[k].status!=='err')return FOOD[k];const R=FOOD[k]={status:'busy',list:[],src:''};
+ const done=(list,src)=>{R.status='ok';R.src=src;R.list=list.filter(x=>x.name&&x.d<=1500).map(x=>({...x,walk:walkOf(x.d)})).sort((a,b)=>a.d-b.d).slice(0,20);if(S.sheet&&S.food)foodRender()};
+ const demo=()=>done((near||[]).filter(x=>x.type==='food'||x.type==='cafe').map(x=>({name:x.n,cat:x.type==='cafe'?'카페':'음식점',cafe:x.type==='cafe',d:x.walk*67/1.3,demo:1})),'예시');
+ const osm=()=>{const c=new AbortController();setTimeout(()=>c.abort(),9000);
+  const q=`[out:json][timeout:8];(node(around:1000,${ll[0]},${ll[1]})[amenity~"^(restaurant|cafe|fast_food)$"][name];way(around:1000,${ll[0]},${ll[1]})[amenity~"^(restaurant|cafe|fast_food)$"][name];);out center 60;`;
+  fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q),{signal:c.signal}).then(r=>r.json()).then(j=>{const a=(j.elements||[]).map(e=>{const t=e.tags||{},la=e.lat??(e.center&&e.center.lat),lo=e.lon??(e.center&&e.center.lon);
+   const cu=(t.cuisine||'').split(';')[0],CU={korean:'한식',chinese:'중식',japanese:'일식',coffee_shop:'카페',chicken:'치킨',noodle:'국수',pizza:'양식',burger:'양식',seafood:'해물',bakery:'베이커리'};
+   return{name:t['name:ko']||t.name,cat:t.amenity==='cafe'?'카페':(CU[cu]||(t.amenity==='fast_food'?'분식·패스트푸드':'음식점')),cafe:t.amenity==='cafe',phone:t.phone||t['contact:phone']||'',ll:[la,lo],d:distM(ll,[la,lo])}}).filter(x=>x.ll[0]);
+   a.length?done(a,'OpenStreetMap'):demo()}).catch(demo)};
+ if(KREADY&&window.kakao&&kakao.maps&&kakao.maps.services){try{const ps=new kakao.maps.services.Places(),loc=new kakao.maps.LatLng(ll[0],ll[1]),out=[];let n=0;
+  const cb=(cafe)=>(data,st)=>{if(st===kakao.maps.services.Status.OK)data.forEach(x=>out.push({name:x.place_name,cat:(x.category_name||'').split('>').map(z=>z.trim()).filter(z=>z&&z!=='음식점').slice(-1)[0]||(cafe?'카페':'음식점'),full:x.category_name||'',cafe,phone:x.phone||'',url:x.place_url||'',ll:[+x.y,+x.x],d:+x.distance||distM(ll,[+x.y,+x.x])}));
+   if(++n===2)out.length?done(out,'카카오'):osm()};
+  ps.categorySearch('FD6',cb(false),{location:loc,radius:1000,sort:kakao.maps.services.SortBy.DISTANCE});
+  ps.categorySearch('CE7',cb(true),{location:loc,radius:1000,sort:kakao.maps.services.SortBy.DISTANCE});return R}catch(e){}}
+ osm();return R}
+function foodCtx(pid){const st=curSteps().find(s=>s.k==='stay'&&s.p.id===pid);if(!st)return null;const now=S.screen==='trip'&&S.trip?S.trip.now:null;
+ const from=Math.max(st.arr,now??st.arr),used=st.extras.reduce((a,x)=>a+(x.mins||0),0),bus=st.p.remote?`${hm(st.leave+5)} 버스`:'다음 이동';
+ return{st,from,avail:st.leave-from-used,bus}}
+function foodFit(x,c){const eat=x.cafe?25:40;return{eat,spare:c.avail-2*x.walk-eat}}
+const foodMap=x=>x.url||(x.ll?`https://map.kakao.com/link/map/${encodeURIComponent(x.name)},${x.ll[0]},${x.ll[1]}`:'');
+function foodSheet(){const F=S.food,c=foodCtx(F.pid);if(!c)return'<h2>맛집</h2><p class="lead">이 장소를 일정에서 찾지 못했어요.</p>';const p=c.st.p,R=foodLoad(p.ll,p.near);
+ if(F.pick!=null){const x=R.list[F.pick],f=foodFit(x,c),m1=Math.max(c.from,Math.min(690,c.st.leave-2*x.walk-f.eat-5)),m2=m1+x.walk,m3=m2+f.eat;
+  return`<h2>${esc(x.name)}를 일정에 넣으면</h2><p class="lead">${esc(p.name)}에 머무는 시간 안에서 다녀와요.</p><div class="card fdiff"><p class="chg">${hm(m1)} ${esc(p.name)}에서 걸어서 ${x.walk}분</p><p class="chg">+ ${esc(x.name)} ${hm(m2)}~${hm(m3)} ${x.cafe?'카페':'식사'} ${f.eat}분</p><p class="chg">${hm(m3+x.walk)} ${esc(p.name)}(으)로 돌아와요 · 남는 ${f.spare}분은 ${esc(p.name)} 구경에 써요 (${esc(c.bus)} 전까지)</p><p>버스 시간과 귀가 시각은 바뀌지 않아요.</p>
+  <button class="btn" data-act="foodAdd">이렇게 넣기</button><button class="btn ghost" data-act="foodBack">다른 곳 보기</button></div>`}
+ let body='';
+ if(R.status==='busy')body='<p class="hint">근처 음식점과 카페를 찾는 중…</p>';
+ else if(!R.list.length)body='<div class="card"><b>근처 1km 안에서 음식점을 찾지 못했어요</b><p>다음 장소나 춘천역 근처에서 드시는 걸 추천해요.</p></div>';
+ else{const cats=['전체',...FOODK2.filter(k=>R.list.some(x=>(x.full||x.cat).includes(k)))];if(!cats.includes(F.cat))F.cat='전체';
+  const ls=R.list.map((x,i)=>({x,i,f:foodFit(x,c)})).filter(o=>F.cat==='전체'||(o.x.full||o.x.cat).includes(F.cat)).filter(o=>o.f.spare>=-15).sort((a,b)=>(b.f.spare>=0)-(a.f.spare>=0)||a.x.d-b.x.d).slice(0,12);
+  body=`<div class="fchips">${cats.map(k=>`<button class="chip${k===F.cat?' on':''}" data-act="foodCat" data-k="${esc(k)}">${esc(k)}</button>`).join('')}</div>`+
+  (ls.length?ls.map(({x,i,f})=>{const ok=f.spare>=0,mp=foodMap(x);return`<div class="rc"><div class="rci" aria-hidden="true">${(t=>x.cafe?'☕':/국수|막국수|칼국수|냉면/.test(t)?'🍜':/닭|고기|구이|갈비/.test(t)?'🍖':/해물|회|생선|횟집/.test(t)?'🐟':/분식|떡볶이|감자전|김밥/.test(t)?'🍢':'🍚')((x.full||x.cat)+x.name)}</div><div><b>${esc(x.name)}</b><span class="meta">${esc(x.cat)} · ${esc(p.name)}에서 걸어서 ${x.walk}분${x.demo?' · 예시':''}</span><br>
+  <span class="fit${ok?'':' w'}">${ok?`먹고 와도 ${f.spare}분 남아요`:`${-f.spare}분 모자라요 · 빨리 먹으면 가능`}</span>
+  <div class="racts">${ok?`<button type="button" class="a1" data-act="foodPick" data-i="${i}">일정에 넣기</button>`:''}${mp?`<a class="a2" href="${esc(mp)}" target="_blank" rel="noopener">카카오맵</a>`:''}${x.phone?`<a class="a2" href="tel:${esc(x.phone.replace(/[^0-9+]/g,''))}">전화</a>`:''}</div></div></div>`}).join(''):'<p class="hint">이 종류는 버스 시간 안에 다녀올 곳이 없어요.</p>')}
+ return`<h2>${esc(p.name)} 근처 맛집</h2><p class="lead">${esc(c.bus)} 전까지 먹고 돌아올 수 있는 곳을 먼저 보여 드려요. (머물 수 있는 시간 ${Math.max(c.avail,0)}분)</p>${body}
+ <p class="fsrc">가게 정보: ${R.src==='카카오'?'카카오 장소 검색':R.src==='OpenStreetMap'?'OpenStreetMap (카카오 지도가 준비되지 않아 대신 불러왔어요)':R.src==='예시'?'앱 예시 데이터 (가게 검색에 연결하지 못했어요)':'불러오는 중'} · 가까운 순 · 별점은 제공되지 않아요. 영업 여부는 가게에 확인해 주세요.</p>`}
+function foodBtn(s){if(s.k!=='stay'||!s.p||!s.p.ll||S.edit)return'';if(S.screen==='trip'&&S.trip&&s.leave<=S.trip.now)return'';if(S.screen!=='pre3'&&S.screen!=='trip')return'';
+ return`<br><button type="button" class="foodbtn" data-act="food" data-id="${s.p.id}">🍽 근처 맛집 보기</button>`}
+function foodHint(steps){const st=steps.find(s=>s.k==='stay'&&s.arr<810&&s.leave>690&&!s.p.meal&&!s.extras.some(x=>x.meal)&&s.leave-s.arr>=50);if(!st||steps.some(s=>s.k==='stay'&&s.p.meal&&s.arr>=660&&s.arr<=810))return'';
+ return`<div class="lunch">🍽 점심 시간에 ${esc(st.p.name)}에 있어요 (${hm(st.arr)}~${hm(st.leave)}). 버스 시간 안에 근처에서 먹고 오면 좋아요. <button type="button" class="foodbtn" data-act="food" data-id="${st.p.id}">근처 맛집 보기</button></div>`}
+const mealsOf=steps=>{const m={};steps.forEach(s=>{if(s.k==='stay'){const a=s.extras.filter(x=>x.meal);if(a.length)m[s.p.id]=a}});return m};
+const applyMeals=(steps,m)=>{if(!m)return;steps.forEach(s=>{if(s.k==='stay'&&m[s.p.id])s.extras.push(...m[s.p.id].map(x=>({...x})))})};
+function bookJump(steps){const n=steps.filter(s=>s.bk).length;if(!n)return'';
+ return`<button type="button" class="bookjump" data-act="bookJump">🎫 ${esc(HUB.name)}까지 오가는 기차·버스 예매하기 <span>↓</span></button>`}
 function bookCard(s){const b=s.bk;if(!b)return'';const v=b.short||b.via||'',kind=/KTX|ITX/.test(v)?'train':/전철/.test(v)?'metro':/고속버스/.test(v)?'kobus':/시외버스/.test(v)?'txbus':'any';
  const tn=n=>!n?'가까운 역·터미널':n==='서울역'?'서울':n==='인천'?'용산':n==='서울 고속버스터미널'?'서울경부(고속버스터미널)':n.replace(/^서울 /,'').replace(/(역|터미널)$/,'');
  const here=REGION.dyn?REGION.name:REGION.id==='gn'?'강릉':'춘천',from=b.dir==='out'?tn(b.stn):here,to=b.dir==='out'?here:tn(b.stn),acc=b.acc||0;
@@ -485,7 +544,7 @@ function stepHTML(s,now,dl){
  if(s.k==='walk')return`<li class="walk${state}"><span class="t" style="font-size:15px;font-weight:600">${hm(s.t)}</span><span class="dot"><i></i></span><span class="c">${esc(s.to)}(으)로 이동 · ${s.via?esc(s.via)+' 약':s.taxi?'택시':s.sun?'걸어서':'도보·시내버스'} ${s.min}분${s.via?' <span class="badge b-me">예상 · 실제 차편 시간을 확인하세요</span>':''}${s.taxi&&s.sun?' <span class="badge b-warn">버스가 다니기 전이라 택시로 가요</span>':s.taxi?' <span class="badge b-warn">버스를 오래 기다리지 않게 택시로 가요</span>':''}${bookCard(s)}</span></li>`;
  if(s.k==='bus'){const[g,l]=grade(s.gap);return`<li class="bus${state}"><span class="t">${hm(s.dep)}</span><span class="dot"><i></i></span><span class="c"><b><span class="rno">${bn(s.no)}</span> 버스 · ${esc(s.to)} 방면</b><span class="stops"><span><i class="on">타는 곳</i>${esc(s.fromStop||s.from)}</span><span><i>내리는 곳</i>${esc(s.toStop||s.to)} · ${hm(s.arr)} 도착 (${s.arr-s.dep}분)</span></span><span class="badge ${g}">${l}</span></span></li>`}
  const plus=s.leave-s.arr-s.base;
- return`<li class="stay${state}"><span class="t">${hm(s.arr)}</span><span class="dot"><i></i></span><span class="c"><b><button class="plink" data-act="spot" data-id="${s.p.id}">${esc(s.p.name)}</button></b>${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지${s.custom?' <span class="badge b-me">직접 정한 시간</span>':''}${s.win?` <span class="badge b-me">${s.win} 희망</span>`:s.want!=null?` <span class="badge b-me">${hm(s.want)} 도착 희망</span>`:''}${s.sunrise?`<br><span class="badge b-sun">일출 명소 · 해 뜨기 15분 전 도착</span>${s.p.remote&&s.leave-s.arr>45?` <span class="badge b-ok">첫 버스 ${hm(s.leave+5)}까지 근처에서 아침·산책</span>`:''}`:plus>0&&s.p.remote?`<br><span class="badge b-ok">버스 시간에 맞춰 +${plus}분 여유</span>`:''}${(()=>{const z=sunNow();return sees(s,z.set)?`<br><span class="badge b-sun">일몰 ${hm(z.set)} · 노을 보기 좋은 곳</span>`:sees(s,z.rise)?`<br><span class="badge b-sun">일출 ${hm(z.rise)} · 해돋이 보기 좋은 곳</span>`:''})()}${introHTML(s.p)}${s.extras.map(x=>`<span class="extra">+ ${esc(x.name)} ${x.mins}분</span>`).join('')}${S.screen==='pre3'&&s.sunrise?'':S.screen==='pre3'&&S.edit?edCtl(s):S.screen==='pre3'?`<br><button class="mini" data-act="drop" data-id="${s.p.id}">이 장소 빼고 다시 짜기</button>`:''}</span></li>`}
+ return`<li class="stay${state}"><span class="t">${hm(s.arr)}</span><span class="dot"><i></i></span><span class="c"><b><button class="plink" data-act="spot" data-id="${s.p.id}">${esc(s.p.name)}</button></b>${s.leave-s.arr}분 머물기 · ${hm(s.leave)}까지${s.custom?' <span class="badge b-me">직접 정한 시간</span>':''}${s.win?` <span class="badge b-me">${s.win} 희망</span>`:s.want!=null?` <span class="badge b-me">${hm(s.want)} 도착 희망</span>`:''}${s.sunrise?`<br><span class="badge b-sun">일출 명소 · 해 뜨기 15분 전 도착</span>${s.p.remote&&s.leave-s.arr>45?` <span class="badge b-ok">첫 버스 ${hm(s.leave+5)}까지 근처에서 아침·산책</span>`:''}`:plus>0&&s.p.remote?`<br><span class="badge b-ok">버스 시간에 맞춰 +${plus}분 여유</span>`:''}${(()=>{const z=sunNow();return sees(s,z.set)?`<br><span class="badge b-sun">일몰 ${hm(z.set)} · 노을 보기 좋은 곳</span>`:sees(s,z.rise)?`<br><span class="badge b-sun">일출 ${hm(z.rise)} · 해돋이 보기 좋은 곳</span>`:''})()}${introHTML(s.p)}${s.extras.map(x=>`<span class="extra">+ ${esc(x.name)} ${x.mins}분</span>`).join('')}${foodBtn(s)}${S.screen==='pre3'&&s.sunrise?'':S.screen==='pre3'&&S.edit?edCtl(s):S.screen==='pre3'?`<br><button class="mini" data-act="drop" data-id="${s.p.id}">이 장소 빼고 다시 짜기</button>`:''}</span></li>`}
 function routeMap(steps,o={}){const extra={};[S.form.origin,S.trip&&S.trip.origin,S.trip&&S.trip.endOrigin,...(S.multi||[]).flatMap(d=>[d.origin,d.endOrigin])].forEach(x=>{if(x&&x.ll)extra[x.name]=x.ll});
  const LL=n=>extra[n]||llOfName(n),nodes=[],segs=[],idx=n=>{let k=nodes.findIndex(x=>x.name===n);if(k<0){nodes.push({name:n,ll:LL(n),hub:n===HUB.name});k=nodes.length-1}return k};
  for(const st of steps){if(st.k==='start'||st.k==='end')idx(st.at);else if(st.k==='stay')idx(st.p.name);
@@ -522,7 +581,7 @@ function tripTL(st,now,dl,focus){const T=S.trip;S.rowOpen=S.rowOpen||{};
   let body='';if(open){const raw=stepHTML(s,now,dl),c=raw.slice(raw.indexOf('<span class="c">')+16,raw.lastIndexOf('</span></li>'));const bi=c.trimStart().startsWith('<b>')?c.indexOf('<b>'):-1,be=c.indexOf('</b>',bi);body=bi>=0?c.slice(0,bi)+c.slice(be+4):c;
    if(i===focus)body=`<div id="guidebox">${guideHTML()}</div>`+body;
    else if(s.k==='bus'&&!state)body+=dirHTML(llOfName(s.from),s.from,llOfName(s.to),s.to)}
-  return`<li class="trw ${s.k}${state}${open?' open':''}"><button class="trh" data-act="trow" data-k="${key}" data-o="${open?1:0}" aria-expanded="${open}"><span class="t">${hm(t0)}</span><span class="dot"><i></i></span><span class="tt"><b>${s.k==='bus'?`<span class="rno">${esc(bn(s.no))}</span> `:''}${esc(s.k==='bus'?`버스 · ${s.to} 방면`:stepTitle(s))}${state===' now'?' <em>지금</em>':''}</b>${stepMeta(s)?`<small>${esc(stepMeta(s))}</small>`:''}</span><span class="chev" aria-hidden="true"></span></button>${open?`<div class="tbody">${body}</div>`:''}</li>`}).join('')}</ol>`}
+  return`<li class="trw ${s.k}${state}${open?' open':''}"><button class="trh" data-act="trow" data-k="${key}" data-o="${open?1:0}" aria-expanded="${open}"><span class="t">${hm(t0)}</span><span class="dot"><i></i></span><span class="tt"><b>${s.k==='bus'?`<span class="rno">${esc(bn(s.no))}</span> `:''}${esc(s.k==='bus'?`버스 · ${s.to} 방면`:stepTitle(s))}${state===' now'?' <em>지금</em>':''}</b>${stepMeta(s)?`<small>${esc(stepMeta(s))}</small>`:''}${s.k==='stay'&&s.extras&&s.extras.some(x=>x.meal)?`<small class="mealtag">🍽 ${esc(s.extras.filter(x=>x.meal).map(x=>x.name.replace(/^🍽 /,'').replace(/ \(.*$/,'')).join(', '))}</small>`:''}</span><span class="chev" aria-hidden="true"></span></button>${open?`<div class="tbody">${body}</div>`:''}</li>`}).join('')}</ol>`}
 const tl=(steps,now,dl)=>`<ol class="tl">${steps.map(s=>stepHTML(s,now,dl)).join('')}</ol>`;
 const illoPre=`<svg viewBox="0 0 96 80" aria-hidden="true"><rect x="8" y="10" width="62" height="60" rx="10" fill="var(--lake2)" stroke="var(--lake)" stroke-width="2"/><rect x="8" y="10" width="62" height="16" rx="8" fill="var(--lake)"/><g fill="var(--lake)">${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${16+c*17}" y="${34+r*11}" width="11" height="6" rx="2" opacity="${r===1&&c===1?1:.35}"/>`).join('')).join('')}</g><circle cx="74" cy="56" r="16" fill="var(--coral)"/><path d="M66 56l6 6l10-12" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const illoDur=`<svg viewBox="0 0 96 80" aria-hidden="true"><path d="M0 60L22 34L36 46L56 22L80 50L96 40V80H0z" fill="var(--lake2)"/><rect x="14" y="40" width="58" height="26" rx="7" fill="var(--lake)"/><rect x="20" y="45" width="12" height="9" rx="2" fill="#fff" opacity=".85"/><rect x="36" y="45" width="12" height="9" rx="2" fill="#fff" opacity=".85"/><rect x="52" y="45" width="14" height="9" rx="2" fill="#fff" opacity=".85"/><circle cx="26" cy="67" r="5" fill="var(--ink)"/><circle cx="60" cy="67" r="5" fill="var(--ink)"/><circle cx="76" cy="20" r="14" fill="var(--paper)" stroke="var(--coral)" stroke-width="3"/><path d="M76 12v8l6 4" stroke="var(--coral)" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
@@ -531,6 +590,8 @@ function openTrip(t,di){setRegion(t.region||'cc');
   const r=sim(d.seq,{t:tm(d.start),loc:'hub',deadline:tm(d.end),mult:d.mult,start:true,origin:o,endOrigin:e,stays:d.stays,at:d.at,win:d.win,sunrise:d.sunrise});
   startTrip(d.seq,r?r.steps:[],{stays:d.stays,at:d.at,win:d.win,date:d.date,deadline:tm(d.end),mult:d.mult,tags:t.tags,title:t.title,origin:o,endOrigin:e});S.trip.saved=t;S.trip.autoEnd=!!d.autoEnd;S.trip.day=di;return}
  startTrip(t.seq,loadSaved(t),{stays:t.stays,at:t.at,win:t.win,date:t.date,deadline:tm(t.deadline),mult:t.mult,tags:t.tags,title:t.title,origin:(t.originObj||originByName(t.origin))})}
+function persistMeals(){const T=S.trip,t=T.saved;if(!t)return;const m=mealsOf(T.steps);if(t.multi)t.days[T.day||0].meals=m;else t.meals=m;persist()}
+const _openTrip=openTrip;openTrip=function(t,di){_openTrip(t,di);if(!S.trip)return;S.trip.saved=t;applyMeals(S.trip.steps,t.multi?(t.days[S.trip.day||0]||{}).meals:t.meals)};
 function loadSaved(t){setRegion(t.region||'cc');const r=sim(t.seq,{stays:t.stays,at:t.at,win:t.win,t:tm(t.start),loc:'hub',deadline:tm(t.deadline),mult:t.mult,start:true,origin:(t.originObj||originByName(t.origin)),sunrise:t.sunrise});return r?r.steps:[]}
 const KRES={};let KT=null;
 let KERR=false;
@@ -545,7 +606,7 @@ function kSearch(q){q=(q||'').trim();if(KRES[q]&&KRES[q].err&&Date.now()-KRES[q]
    else if(status===kakao.maps.services.Status.ZERO_RESULT){fb()}else{KERR=Date.now();fb()}},{size:6})}catch(e){KERR=Date.now();fb()}},450)}
 function originFromLL(ll,name,addr){const d=distM(ll,HUB.ll);
  if(d<15000)return{name,ll,kind:addr?'직접 고른 곳 · '+addr.split(' ').slice(0,3).join(' '):'직접 고른 곳',min:Math.max(5,Math.round(d/300/5)*5),me:ll,pname:name,al:[]};
- const o=extFromMe(ll);o.name=name;o.ext.from=name;o.pname=name;o.kind='직접 고른 곳에서';return o}
+ const o=extFromMe(ll);o.name=name;o.ext.from=name;o.ext.stn=o.ext.stn||name;o.pname=name;o.kind='직접 고른 곳에서';return o}
 function kResHTML(){const q=(S.fromQ||'').trim();if(q.length<2)return'';const r=KRES[q];
  if(!r||r.busy)return'<p class="hint" style="padding:6px 12px">주소·장소 찾는 중…</p>';
  return r.list.length?`<p class="optg">주소·장소 검색${KERR||!(window.kakao&&kakao.maps&&kakao.maps.services)?' (OpenStreetMap)':' (카카오)'}</p>`+r.list.map((x,i)=>`<button type="button" class="opt" data-act="pickPlace" data-q="${esc(q)}" data-i="${i}" role="option"><b>${esc(x.name)}</b><small>${esc(x.addr)}${distM(x.ll,HUB.ll)>15000?` · ${esc(REGION.name)}까지 기차·버스로 이동`:''}</small></button>`).join(''):`<p class="hint" style="padding:6px 12px">${r.err?'주소 검색에 연결하지 못했어요. <button class="mini" data-act="fromRetry">다시 검색</button>':'검색된 주소·장소가 없어요. 동 이름이나 역 이름으로 찾아보세요.'}</p>`}
@@ -799,7 +860,7 @@ function pre3multi(){const d=S.multi[S.tab],p=d.plan;S.viewDate=d.date;
  const html=`<h1>${DUR[S.multi.length-1]} 일정이에요</h1>
   <div class="tabs" role="tablist">${S.multi.map((x,i)=>`<button role="tab" class="${i===S.tab?'on':''}" data-act="tab" data-i="${i}" aria-selected="${i===S.tab}">${i+1}일차 · ${md(x.date)}</button>`).join('')}</div>
   ${sunLine()}${sunAlert(p,d.end,d.i===d.n-1?'deadline':'night',d)}
-  <div class="sum"><span><b>${p.seq.length}곳</b></span><span>정류장 대기 <b>${p.wait}분</b></span><span>${esc(d.endOrigin.name)} 도착 <b>${hm(p.end)}</b></span></div>
+  <div class="sum"><span><b>${p.seq.length}곳</b></span><span>정류장 대기 <b>${p.wait}분</b></span><span>${esc(d.endOrigin.name)} 도착 <b>${hm(p.end)}</b></span></div>${bookJump(p.steps)}${foodHint(p.steps)}
   <p class="why">${d.i===0?`${esc(d.origin.name)}에서 출발해 `:`${d.autoStart?'숙소에서 출발해 ':`숙소에서 ${hm(d.start)}에 출발해 `}`}${d.i===d.n-1?`${hm(d.end)}까지 ${esc(d.endOrigin.name)}(으)로 돌아오는 일정이에요.`:`${d.autoEnd?`숙소(${esc(d.endOrigin.name)})로 들어가는 일정이에요.`:`${hm(d.end)}까지 숙소(${esc(d.endOrigin.name)})로 들어가는 일정이에요.`}`} 앞날에 간 곳은 겹치지 않게 뺐어요.${d.autoStart?` 숙소 출발은 미정이라 버스 시간에 맞춰 출발 시각(<b>${hm(d.start)}</b>)을 정했어요.`:''}${d.autoEnd?` 숙소 도착은 미정이라 일정이 끝나는 시각(<b>${hm(p.end)}</b>)에 맞췄어요. 늦어도 21:00 전에 들어가게 짰어요.`:''}</p>
   ${S.multiMiss&&S.multiMiss.length?`<p class="alert">${S.multiMiss.map(i=>byId(i).name).join(', ')}은(는) 일정 안에 넣지 못했어요. 시간을 늘리거나 다른 장소를 빼 보세요.</p>`:''}
   ${p.seq.length?'':'<p class="alert">이날은 시간 안에 다녀올 곳이 없어 숙소 이동만 넣었어요.</p>'}
@@ -918,7 +979,7 @@ const screens={
   return`<h1>버스 시간에 맞춘 일정이에요</h1>
   <div class="tabs" role="tablist">${S.plans.map((x,i)=>`<button role="tab" class="${i===S.tab?'on':''}" data-act="tab" data-i="${i}" aria-selected="${i===S.tab}">${['추천','다른 안 1','다른 안 2'][i]}</button>`).join('')}</div>
   ${sunLine()}${sunAlert(p)}
-  <div class="sum"><span><b>${p.seq.length}곳</b></span><span>정류장 대기 <b>${p.wait}분</b></span><span>${esc(S.form.origin.name)} 도착 <b>${hm(p.end)}</b></span></div>
+  <div class="sum"><span><b>${p.seq.length}곳</b></span><span>정류장 대기 <b>${p.wait}분</b></span><span>${esc(S.form.origin.name)} 도착 <b>${hm(p.end)}</b></span></div>${bookJump(p.steps)}${foodHint(p.steps)}
   <p class="why">${p.matched.length?`'${p.matched.join("', '")}' 키워드에 맞는 곳을 골랐고, `:''}${p.seq.length>1?'배차가 드문 곳을 먼저 넣어 고립되지 않게 순서를 맞췄어요.':'버스 시간에 맞춰 머무는 시간을 정했어요.'}${(()=>{const z=sunNow(),tg=S.allTags||[],x=[];if(tg.includes('일몰')){const st=p.steps.find(q=>sees(q,z.set));if(st)x.push(` 일몰(${hm(z.set)}) 때 ${st.p.name}에 있도록 맞췄어요.`)}if(tg.includes('일출')){const st=p.steps.find(q=>sees(q,z.rise));if(st)x.push(` 일출(${hm(z.rise)}) 때 ${st.p.name}에 있도록 맞췄어요.`)}return esc(x.join(''))})()}</p>
   ${(()=>{const tx=S.parsed||{},bits=[];if(tx.origin)bits.push(`출발지 ${tx.origin.name}`);if(tx.must&&tx.must.length)bits.push('가고 싶은 곳 '+tx.must.map(i=>byId(i).name).join(', '));if(tx.tags&&tx.tags.length)bits.push('키워드 '+tx.tags.join(', '));if(tx.start!=null)bits.push(hm(tx.start)+' 출발');if(tx.deadline!=null)bits.push(hm(tx.deadline)+' 귀가');
    const miss=(S.must||[]).filter(i=>!p.seq.includes(i)&&!(p.sunrise&&p.sunrise.id===i));
@@ -1041,6 +1102,7 @@ function tripSay(text){const T=S.trip;acts=[];const it=intentOf(text);
   const cards=spotCards(it.k==='food'?['food']:it.k==='cafe'?['cafe']:['toilet'],need,nm);
   if(it.k!=='toilet'&&a.stay&&avail<need+15){const r=replanFrom(T.steps,a,seq,{deadline:T.deadline,mult:T.mult,origin:T.origin,endOrigin:T.endOrigin,stays:T.stays,at:T.at,win:T.win,extend:a.stay.p.remote?1:30});
    cards.push(replanCard(a.stay.p.remote?`다음 버스로 미루고 여유 있게 ${nm}`:`30분 더 머물며 ${nm}`,[],r,'이렇게 바꾸기',{name:c.place.near.find(x=>x.type===it.k).n,mins:it.k==='food'?50:30}))}
+  if((it.k==='food'||it.k==='cafe')&&a.stay&&a.stay.p.ll)cards.unshift(`<div class="card"><b>${esc(a.stay.p.name)} 근처 진짜 가게 찾기</b><p>카카오 장소 검색으로 근처 음식점·카페를 찾아, 다음 버스 전까지 다녀올 수 있는 곳만 보여 드려요.</p><button class="btn" data-act="food" data-id="${a.stay.p.id}">근처 맛집 보기</button></div>`);
   if(it.k==='food'){P.filter(p=>p.meal&&!visited.includes(p.id)).forEach(p=>{const r=tryInsert(a,seq,p.id);if(r)cards.push(replanCard(`${p.name} 일정에 넣기`,[],r,'일정에 넣기'))})}
   openSheet(`${c.label} ${nm}`,`다음 버스 시간을 넘기지 않는 곳만 보여 드려요.`,cards.slice(0,5));return}
  if(it.k==='sunset'||it.k==='sunrise'){const z=sunNow(),t=it.k==='sunset'?z.set:z.rise,nm=it.k==='sunset'?'일몰':'일출';
@@ -1118,6 +1180,12 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'pickPlace':{const x=(KRES[el.dataset.q]||{list:[]}).list[+el.dataset.i];if(!x)break;const o=originFromLL(x.ll,x.name,x.addr);S.form.origin=o;S.fromQ='';S.fromOpen=false;S.exclude=[];
    if(o.ext){S.form.mode=o.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(S.screen!=='quick'&&tm(S.form.start)>tm('08:00'))S.form.start='08:00';S.locMsg=`${x.name}에서 출발 · ${REGION.name}까지 약 ${Math.floor(o.min/60)}시간${o.min%60?' '+o.min%60+'분':''} (${o.ext.via}, 예상)`}else S.locMsg=`${x.name}에서 출발 · ${HUB.name}까지 약 ${o.min}분`;break}
   case'fromRetry':{const l=document.getElementById('fromList');delete KRES[(S.fromQ||'').trim()];KERR=false;kSearch(S.fromQ);if(l)l.innerHTML=originList();return}
+  case'food':S.food={pid:el.dataset.id,cat:'전체',pick:null};S.sheet={make:foodSheet};render();return;
+  case'foodCat':S.food.cat=el.dataset.k;foodRender();return;
+  case'foodPick':S.food.pick=+el.dataset.i;foodRender();{const sh=document.querySelector('.sheet');if(sh)sh.scrollTop=0}return;
+  case'foodBack':S.food.pick=null;foodRender();return;
+  case'foodAdd':{const F=S.food,c=foodCtx(F.pid),R=foodLoad(c.st.p.ll,c.st.p.near),x=R.list[F.pick];if(c&&x){const f=foodFit(x,c);c.st.extras.push({name:`🍽 ${x.name} (걸어서 ${x.walk}분)`,mins:f.eat,meal:1});if(S.trip&&S.screen==='trip'&&S.trip.saved){persistMeals()}}S.sheet=null;S.food=null;render();return}
+  case'bookJump':{const b=document.querySelector('.bookc');if(b){b.scrollIntoView({behavior:'smooth',block:'center'});b.style.boxShadow='0 0 0 4px var(--coral2)';setTimeout(()=>{b.style.boxShadow=''},1600)}return}
   case'copyBook':{const tx=el.dataset.txt;const done=()=>{el.textContent='복사했어요 ✓';setTimeout(()=>{el.textContent='예매 정보 복사'},1800)};
    try{navigator.clipboard.writeText(tx).then(done,()=>{prompt('아래 내용을 복사하세요',tx)})}catch(x){done()}return}
   case'pickOrigin':S.locMsg='';S.form.origin=originByName(el.dataset.n);if(S.form.origin.ext){S.form.mode=S.form.origin.ext.mode;if(tm(S.form.deadline)<tm('21:00'))S.form.deadline='21:00';if(tm(S.form.start)>tm('09:00'))S.form.start='08:00'}S.fromQ='';S.fromOpen=false;S.exclude=[];break;
@@ -1127,9 +1195,9 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
   case'unexclude':S.exclude=[];build();break;
   case'confirm':{if(S.multi){const all=S.multi.flatMap(d=>d.plan.seq).map(i=>byId(i).name);
     saved.unshift({multi:true,title:DUR[S.multi.length-1]+' · '+all.slice(0,2).join(' · ')+(all.length>2?` 외 ${all.length-2}곳`:''),region:REGION.id,date:S.form.date,origin:S.form.origin.name,originObj:S.form.origin.ext&&!ORIGINS.includes(S.form.origin)?S.form.origin:null,start:S.form.start,deadline:S.form.deadline,mult:S.multi[0].plan.mult,tags:S.allTags,seq:S.multi.flatMap(d=>d.plan.seq),
-     days:S.multi.map(d=>({sunrise:d.plan.sunrise||null,autoEnd:d.autoEnd,date:d.date,start:hm(d.start),end:hm(d.end),origin:d.origin.name,endOrigin:d.endOrigin.name,seq:d.plan.seq,mult:d.plan.mult,stays:d.plan.stays||{},at:d.plan.at||{},win:d.plan.win||{}}))});persist();S.screen='pre4';break}
+     days:S.multi.map(d=>({sunrise:d.plan.sunrise||null,autoEnd:d.autoEnd,date:d.date,start:hm(d.start),end:hm(d.end),origin:d.origin.name,endOrigin:d.endOrigin.name,seq:d.plan.seq,mult:d.plan.mult,stays:d.plan.stays||{},at:d.plan.at||{},win:d.plan.win||{}}))});saved[0].days.forEach((d,i)=>{d.meals=mealsOf(S.multi[i].plan.steps)});persist();S.screen='pre4';break}
    const p=S.plans[S.tab],names=p.seq.map(i=>byId(i).name);
-   saved.unshift({title:names.slice(0,2).join(' · ')+(names.length>2?` 외 ${names.length-2}곳`:''),region:REGION.id,date:S.form.date,origin:S.form.origin.name,originObj:S.form.origin.ext&&!ORIGINS.includes(S.form.origin)?S.form.origin:null,start:S.form.start,deadline:S.form.deadline,mult:p.mult,seq:p.seq,stays:p.stays||{},at:p.at||{},win:p.win||{},tags:S.allTags,sunrise:p.sunrise||null});persist();S.screen='pre4';break}
+   saved.unshift({title:names.slice(0,2).join(' · ')+(names.length>2?` 외 ${names.length-2}곳`:''),region:REGION.id,date:S.form.date,origin:S.form.origin.name,originObj:S.form.origin.ext&&!ORIGINS.includes(S.form.origin)?S.form.origin:null,start:S.form.start,deadline:S.form.deadline,mult:p.mult,seq:p.seq,stays:p.stays||{},at:p.at||{},win:p.win||{},tags:S.allTags,sunrise:p.sunrise||null,meals:mealsOf(p.steps)});persist();S.screen='pre4';break}
   case'openSaved':openTrip(saved[+el.dataset.i]);break;
   case'tripDay':openTrip(S.trip.saved,+el.dataset.i);break;
   case'delSaved':saved.splice(+el.dataset.i,1);persist();break;
