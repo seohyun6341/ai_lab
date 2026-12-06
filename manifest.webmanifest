@@ -1,0 +1,16 @@
+{
+  "name": "E-번에 타자",
+  "short_name": "E-번에 타자",
+  "description": "강원 뚜벅이 여행을 위한 버스 시간 맞춤 여행 일정 앱",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B5D8F",
+  "theme_color": "#0B5D8F",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
